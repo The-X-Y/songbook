@@ -187,8 +187,8 @@ function keyTile(a,cls,big){
   return `<div class="tile ${cls}"><div class="k">Key</div><div class="v"${big?' style="font-size:30px"':''}>${esc(a.key||'–')}</div>${shapes?`<div class="sub" style="margin-top:2px">${esc(shapes)}</div>`:''}</div>`;
 }
 function tilesHtml(song,a){
-  return `  <div class="tile capo"><div class="k">Capo</div><div class="v">${capoText(a.capo)}</div></div>
-  ${keyTile(a,'')}
+  return `  ${keyTile(a,'')}
+  <div class="tile capo"><div class="k">Capo</div><div class="v">${capoText(a.capo)}</div></div>
   <div class="tile"><div class="k">BPM</div><div class="v">${esc(song.bpm||'–')}</div></div>`;
 }
 function songDetail(){
@@ -244,8 +244,8 @@ function songForm(){
     <div class="wide"><label>Artist</label><input data-f="artist" autocapitalize="words" value="${esc(s.artist)}" placeholder="e.g. Fleetwood Mac"></div>
   </div>
   <div class="grid2 g3">
-    <div><label>Capo</label><select data-f="capo">${[0,1,2,3,4,5,6,7,8,9].map(n=>opt(n,n?'Fret '+n:'No capo',+s.capo||0)).join('')}</select></div>
     <div><label>Key</label><select data-f="keySound"><option value="">Auto${(()=>{const k=detectKey(s);return k?': '+keyName(k.idx+(+s.capo||0),k.minor):'';})()}</option>${[false,true].map(m=>[...Array(12).keys()].map(i=>opt(i+'|'+(m?1:0),keyName(i,m),s.keySound||'')).join('')).join('')}</select></div>
+    <div><label>Capo</label><select data-f="capo">${[0,1,2,3,4,5,6,7,8,9].map(n=>opt(n,n?'Fret '+n:'No capo',+s.capo||0)).join('')}</select></div>
     <div><label>BPM</label><div class="row" style="flex-wrap:nowrap;gap:6px"><input data-f="bpm" inputmode="numeric" value="${esc(s.bpm||'')}" placeholder="e.g. 120" style="min-width:0"><button data-act="bpm-lookup" style="white-space:nowrap;padding:10px">Look up</button></div></div>
   </div>
   <label>Categories</label>
@@ -426,7 +426,7 @@ function renderGig(){
   G.innerHTML=`<div class="g-top">
     <button data-act="gig-exit">✕ Exit</button>
     <button class="g-pos" data-act="gig-jump">${g.idx+1} / ${g.ids.length}${g.name?' · '+esc(g.name):''} ▾</button>
-    <div class="g-info"><span class="gi capo"><span class="k">Capo</span>${a.capo?a.capo:'None'}</span><span class="gi"><span class="k">Key</span>${esc(a.key||'–')}${a.key&&a.capo?`<span class="shp">${esc(transposeKey(a.key,-a.capo))} shapes</span>`:''}</span>${song.bpm?`<span class="gi"><span class="k">BPM</span>${esc(song.bpm)}</span>`:''}</div>
+    <div class="g-info"><span class="gi"><span class="k">Key</span>${esc(a.key||'–')}${a.key&&a.capo?`<span class="shp">${esc(transposeKey(a.key,-a.capo))} shapes</span>`:''}</span><span class="gi capo"><span class="k">Capo</span>${a.capo?a.capo:'None'}</span>${song.bpm?`<span class="gi"><span class="k">BPM</span>${esc(song.bpm)}</span>`:''}</div>
     ${transposeBar(song,true)}
   </div>
   <div class="g-body">
