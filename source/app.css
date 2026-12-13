@@ -168,7 +168,7 @@ main{flex:1;min-height:0;display:flex}
 .lyr-text{line-height:1.35;column-gap:28px;column-rule:1px solid #29244e;font-size:24px;overflow-wrap:anywhere}
 .lyr-h{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:22px 0 8px}
 .lyrics{font-size:16px;line-height:1.5;white-space:normal}
-textarea.lyr-in{min-height:200px;line-height:1.5}
+textarea.lyr-ta{min-height:64px;line-height:1.5;resize:vertical}
 .catbar{display:flex;gap:6px;flex-wrap:wrap;width:100%;margin-top:8px}
 .libcol .catbar{margin:0 0 8px}
 .catbar .chip{min-height:32px;padding:4px 10px;font-size:12px}
