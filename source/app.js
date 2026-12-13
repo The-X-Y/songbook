@@ -353,6 +353,60 @@ function setDetail(){
   </div>`;
 }
 
+// ---- Import songs ----
+function parseCsvLine(line){const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const c=line[i];
+  if(q){if(c==='"'){if(line[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}
+  else if(c==='"')q=true;else if(c===','){out.push(cur);cur='';}else cur+=c;}
+  out.push(cur);return out.map(x=>x.trim());}
+function parseImport(text){
+  const lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());
+  // find a header row like "Artist,Song Title" to know which column is which
+  let start=0,ai=-1,ti=-1;
+  for(let i=0;i<Math.min(lines.length,10);i++){const c=parseCsvLine(lines[i]).map(x=>x.toLowerCase());
+    const a=c.findIndex(x=>/^artist/.test(x)),t=c.findIndex(x=>/^(song|title|track)/.test(x));
+    if(a>=0&&t>=0){ai=a;ti=t;start=i+1;break;}}
+  const have=new Set(S.songs.map(s=>normT(s.title)+'|'+normT(s.artist)));
+  const out=[],dupes=[],seen=new Set();
+  lines.slice(start).forEach(l=>{
+    let title='',artist='';
+    if(ai>=0){const c=parseCsvLine(l);title=c[ti]||'';artist=c[ai]||'';}
+    else if(l.includes(' - ')){const k=l.indexOf(' - ');title=l.slice(0,k);artist=l.slice(k+3);}
+    else if(l.includes(',')){const c=parseCsvLine(l);title=c[0]||'';artist=c[1]||'';}
+    else title=l;
+    title=title.replace(/^\s*\d+[.)]\s*/,'').trim();artist=artist.trim();
+    if(!title)return;
+    const key=normT(title)+'|'+normT(artist);
+    if(have.has(key)||seen.has(key)){dupes.push(title);return;}
+    seen.add(key);out.push({title,artist});
+  });
+  return {songs:out,dupes};
+}
+function importView(){
+  const im=S.imp||{text:''};
+  if(im.running)return `<button disabled>Adding ${im.done} of ${im.total}…</button>`;
+  const r=im.text?parseImport(im.text):null;
+  return `<div class="row" style="gap:8px;margin-bottom:8px"><label class="filebtn">Choose CSV file<input type="file" id="imp-file" accept=".csv,.txt,text/csv,text/plain" hidden></label><span class="sub">${im.file?esc(im.file):''}</span></div>
+  <textarea id="imp-text" rows="5" placeholder="…or paste here, one song per line">${esc(im.text||'')}</textarea>
+  <div id="imp-preview">${impPreview(r)}</div>`;
+}
+function impPreview(r){
+  if(!r)return '';
+  return `<div class="row" style="margin-top:8px;gap:10px"><button class="primary" data-act="imp-go" ${r.songs.length?'':'disabled'}>Import ${r.songs.length} song${r.songs.length===1?'':'s'}</button>
+  <span class="sub">${r.songs.slice(0,3).map(s=>esc(s.title)+(s.artist?' ('+esc(s.artist)+')':'')).join(', ')}${r.songs.length>3?'…':''}${r.dupes.length?` · ${r.dupes.length} already in the songbook, skipped`:''}</span></div>`;
+}
+async function runImport(){
+  const r=parseImport((S.imp||{}).text);if(!r.songs.length)return;
+  S.imp={...S.imp,running:true,done:0,total:r.songs.length};renderPane();
+  const base=Date.now();
+  for(let i=0;i<r.songs.length;i++){
+    const s=r.songs[i];
+    await saveSongDoc({id:newId('songs'),title:s.title,artist:s.artist,capo:0,bpm:'',cats:[],sections:[],lyrics:'',notes:'',createdAt:base+i});
+    S.imp.done=i+1;if(i%10===0&&S.view==='settings')renderPane();
+    if(i%25===24)await new Promise(z=>setTimeout(z,200));
+  }
+  const n=r.songs.length;S.imp=null;if(S.view==='settings')renderPane();toast(`Imported ${n} songs`);
+}
+
 // ---------- settings ----------
 function settingsView(){
   const cats=S.catDraft||sortCats(S.cats);
@@ -361,6 +415,9 @@ function settingsView(){
   <p class="sub">Make your own categories, like the sections of your repertoire. Each song can be in as many as you like, and you can filter the song list and setlist builder by them.</p>
   ${cats.map((c,i)=>`<div class="secedit bankrow" style="grid-template-columns:1fr auto"><input data-cat-i="${i}" value="${esc(c.name)}" placeholder="Category name"><div class="iconbtns"><button class="danger" data-act="cat-del" data-i="${i}" aria-label="Remove">✕</button></div></div>`).join('')}
   <div class="toolbar"><button data-act="cat-add">+ Add category</button><button class="primary" data-act="cat-save" ${S.catDraft?'':'disabled'}>Save categories</button></div>
+  <h1 class="h-title" style="font-size:24px;margin-top:34px">Import songs</h1>
+  <p class="sub">Add lots of songs at once. Choose a spreadsheet saved as CSV with Artist and Song columns, or paste a list with one song per line (e.g. "Dreams - Fleetwood Mac"). Songs already in the songbook are skipped.</p>
+  ${importView()}
   <h1 class="h-title" style="font-size:24px;margin-top:34px">BPMs</h1>
   <p class="sub">Looks up the original BPM online for every song that doesn't have one yet. Songs where you've already typed a BPM are never changed.</p>
   ${(()=>{const missing=S.songs.filter(s=>!s.bpm).length,j=S.bpmJob;
@@ -523,6 +580,7 @@ document.addEventListener('click',e=>{
     case 'lsec-del':s.lyricSecs.splice(i,1);renderPane();break;
     case 'lsec-up':[s.lyricSecs[i-1],s.lyricSecs[i]]=[s.lyricSecs[i],s.lyricSecs[i-1]];renderPane();break;
     case 'lsec-down':[s.lyricSecs[i+1],s.lyricSecs[i]]=[s.lyricSecs[i],s.lyricSecs[i+1]];renderPane();break;
+    case 'imp-go':runImport();break;
     case 'cat-filter':S.cat=el.dataset.c;renderList();if(S.view==='sets')renderPane();break;
     case 'cat-toggle':{if(!s)break;const c=el.dataset.c;s.cats=s.cats||[];s.cats=s.cats.includes(c)?s.cats.filter(x=>x!==c):[...s.cats,c];
       const on=s.cats.includes(c);el.classList.toggle('on',on);el.textContent=(on?'✓ ':'')+catName(c);break;}
@@ -600,6 +658,7 @@ document.addEventListener('input',e=>{
   if(t.id==='q'){S.q=t.value;renderList();return;}
   if(t.id==='paste-text'){S.paste.text=t.value;$('#paste-preview').innerHTML=pastePreview();const n=parsePaste(t.value).found.length,b=$('#paste-create');if(b){b.disabled=!n;b.textContent=`Create set (${n})`;}return;}
   if(t.id==='paste-name'){S.paste.name=t.value;return;}
+  if(t.id==='imp-text'){S.imp={...(S.imp||{}),text:t.value};$('#imp-preview').innerHTML=impPreview(t.value?parseImport(t.value):null);return;}
   if(t.id==='set-q'){S.setQ=t.value;const pos=t.selectionStart;renderPane();const n=$('#set-q');n.focus();try{n.setSelectionRange(pos,pos);}catch(err){}return;}
   if(S.editing&&(t.dataset.f==='title'||t.dataset.f==='artist'))recase(t,/(^|[\s(\-"/&])([a-z])/g);
   if(S.editing&&t.dataset.k==='chords')recase(t,/(^|[\s|/(])([a-g])/g);
@@ -610,6 +669,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;
+  if(t.id==='imp-file'&&t.files&&t.files[0]){const f=t.files[0];f.text().then(txt=>{S.imp={text:txt,file:f.name};renderPane();});return;}
   if(t.id==='set-name'){const set=clean(setById(S.selSet));if(!set)return;set.name=t.value;delete set.date;saveSetDoc(set).then(()=>renderList());}
   if(t.dataset.act==='add-to-set'&&t.value){const set=clean(setById(t.value));set.songIds=set.songIds||[];const sid=t.dataset.id;
     if(set.songIds.includes(sid)){toast('Already in '+set.name);t.value='';return;}set.songIds.push(sid);saveSetDoc(set).then(ok=>ok&&toast('Added to '+set.name));}

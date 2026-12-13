@@ -48,6 +48,7 @@ main{flex:1;min-height:0;display:flex}
 .bpmtile.flash{animation:beat var(--beat) linear infinite}
 .beatdot{display:none;width:9px;height:9px;border-radius:50%;background:var(--warn);margin-left:6px;vertical-align:middle}
 .bpmtile.flash .beatdot{display:inline-block;animation:beatdot var(--beat) linear infinite}
+.filebtn{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer;font-weight:600;letter-spacing:0;text-transform:none;font-size:15px;color:var(--text);margin:0}
 .sortbar{display:flex;gap:4px;width:100%;margin:8px 0 0}
 .libcol .sortbar{margin:0 0 8px}
 .sortbar button{flex:1;min-height:34px;padding:4px 8px;font-size:13px;font-weight:600;background:transparent;color:var(--muted)}
