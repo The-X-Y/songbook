@@ -1,10 +1,9 @@
-// Paste the firebaseConfig values from Firebase (Project settings > Your apps > Web app) below.
-// These identify the Firebase project; they are not passwords, so it is fine for them to be on GitHub.
+// Firebase settings for The X&Y Songbook. These identify the project; they are not passwords.
 window.FIREBASE_CONFIG = {
-  apiKey: "PASTE_API_KEY",
-  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
-  projectId: "PASTE_PROJECT_ID",
-  storageBucket: "PASTE_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "PASTE_SENDER_ID",
-  appId: "PASTE_APP_ID"
+  apiKey: "AIzaSyAY-Ufv79RN6hDHdtvyINagd2RX-VhU-rM",
+  authDomain: "the-x-and-y.firebaseapp.com",
+  projectId: "the-x-and-y",
+  storageBucket: "the-x-and-y.firebasestorage.app",
+  messagingSenderId: "417367774647",
+  appId: "1:417367774647:web:49260783a17a115e624432"
 };
