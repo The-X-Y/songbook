@@ -165,9 +165,9 @@ main{flex:1;min-height:0;display:flex}
 .g-chords{--k:1}
 #gig .g-chords .g-secs{margin-top:0}
 .g-lyrics{background:#0a0920;border:1px solid #221e40;border-radius:12px;padding:12px 16px}
-.lyr-text{white-space:pre-wrap;line-height:1.35;column-gap:28px;column-rule:1px solid #29244e;font-size:24px;overflow-wrap:anywhere}
+.lyr-text{line-height:1.35;column-gap:28px;column-rule:1px solid #29244e;font-size:24px;overflow-wrap:anywhere}
 .lyr-h{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:22px 0 8px}
-.lyrics{font-size:16px;line-height:1.5}
+.lyrics{font-size:16px;line-height:1.5;white-space:normal}
 textarea.lyr-in{min-height:200px;line-height:1.5}
 .catbar{display:flex;gap:6px;flex-wrap:wrap;width:100%;margin-top:8px}
 .libcol .catbar{margin:0 0 8px}
@@ -233,3 +233,10 @@ textarea.ch{min-height:44px;resize:none;line-height:1.5;overflow:hidden;font-fam
 #gig .g-secs .sec{padding:calc(10px*var(--k)) 16px calc(12px*var(--k))}
 #gig .g-secs .sec .n{font-size:calc(14px*var(--k))}
 #gig .g-notes{font-size:max(12px,calc(17px*var(--k)));background:#110f26;border-color:#29244e;margin-top:calc(14px*var(--k));padding:calc(14px*var(--k))}
+
+.lyr-sec{display:inline-block;color:var(--accent);font-weight:800;font-size:.62em;letter-spacing:.1em;text-transform:uppercase;margin-top:.5em;break-after:avoid}
+.lyr-text .lyr-sec:first-child,.lyrics .lyr-sec:first-child{margin-top:0}
+
+.lyr-blk{white-space:pre-wrap;break-inside:avoid;margin-bottom:.8em}
+.lyr-blk:last-child{margin-bottom:0}
+.lyr-sec{display:block;margin-top:0}

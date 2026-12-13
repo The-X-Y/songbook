@@ -72,9 +72,8 @@ function sortedSongs(mode){
   if(mode==='key'){const kv=s=>{const k=soundingKey(s);return k?k.idx*2+(k.minor?1:0):1e9;};return l.sort((a,b)=>(kv(a)-kv(b))||az(a,b));}
   return l.sort(az);
 }
-const starBtn=(s,cls='')=>`<button class="star ${s.starred?'on':''} ${cls}" data-act="star" data-id="${s.id}" aria-label="${s.starred?'Unstar':'Star'}">${s.starred?'★':'☆'}</button>`;
-const starMark=s=>s.starred?'<span class="starmark">★</span> ':'';
-function sortBar(){return `<div class="sortbar">${[['az','A–Z'],['bpm','BPM'],['key','Key'],['recent','Recent'],['starred','Starred']].map(([k,l])=>`<button class="${S.sort===k?'on':''}" data-act="sort" data-s="${k}">${l}</button>`).join('')}</div>${S.sort==='starred'?(()=>{const n=S.songs.filter(s=>s.starred).length;return `<div class="sortcount">${n} starred song${n===1?'':'s'}</div>`;})():''}`;}
+const starBtn=()=>'';const starMark=()=>'';
+function sortBar(){return `<div class="sortbar">${[['az','A–Z'],['bpm','BPM'],['key','Key'],['recent','Recent']].map(([k,l])=>`<button class="${S.sort===k?'on':''}" data-act="sort" data-s="${k}">${l}</button>`).join('')}</div>`;}
 // Key: worked out from the chords unless overridden. keyOv is stored for the written shapes (capo excluded).
 function shapeKey(song){return song.keyOv&&song.keyOv.idx!=null?song.keyOv:detectKey(song);}
 function soundingKey(song){const k=shapeKey(song);return k?{idx:mod12(k.idx+(+song.capo||0)),minor:k.minor}:null;}
@@ -141,7 +140,7 @@ function renderList(){
     $('#list .list-body').innerHTML=items.length?items.map(s=>`<div class="item ${S.selSong===s.id?'sel':''}" data-act="pick-song" data-id="${s.id}">
       ${starBtn(s)}<div class="grow"><div class="t">${esc(s.title)}</div><div class="a">${esc(infoLine(s))}</div></div>
 ${+s.capo?`<span class="pill capo">C${+s.capo}</span>`:''}</div>`).join('')
-      :`<div class="empty" style="margin-top:40px">${S.sort==='starred'&&!q?'No starred songs yet. Tap ☆ next to a song to star it.':(S.songs.length?(S.cat?'No songs in this category':'No matches'):'No songs yet')}</div>`;
+      :`<div class="empty" style="margin-top:40px">${(S.songs.length?(S.cat?'No songs in this category':'No matches'):'No songs yet')}</div>`;
   }else{
     const head=$('#list .list-head');
     head.dataset.v='sets';head.innerHTML=`<div style="flex:1;font-weight:700;align-self:center">Setlists</div><button data-act="paste-open">Paste</button><button class="primary" data-act="new-set">+ Set</button>`;
@@ -204,11 +203,30 @@ function songDetail(){
   ${transposeBar(song,false)}
   ${(song.sections||[]).length?`<div class="sections">${song.sections.map(sec=>`<div class="sec"><div class="n">${esc(sec.name||'Section')}</div><div class="c">${chordHtml(sectionChords(song,sec,a))}</div></div>`).join('')}</div>`:'<div class="sub">No chords yet.</div>'}
   ${song.notes?`<div class="notes">${esc(song.notes)}</div>`:''}
-  ${song.lyrics?`<h2 class="lyr-h">Lyrics</h2><div class="notes lyrics">${esc(song.lyrics)}</div>`:''}
+  ${song.lyrics?`<h2 class="lyr-h">Lyrics</h2><div class="notes lyrics">${lyricsHtml(song.lyrics)}</div>`:''}
   <div class="toolbar" style="margin-top:22px">
     <select data-act="add-to-set" data-id="${song.id}" style="max-width:320px"><option value="">Add to setlist…</option>${S.sets.map(s=>`<option value="${s.id}">${esc(s.name||'Untitled set')}</option>`).join('')}</select>
     ${inSets.length?`<span class="sub" style="align-self:center">In: ${inSets.map(s=>esc(s.name)).join(', ')}</span>`:''}
   </div>`;
+}
+// Lyrics: a line like [Verse 1] (or "Chorus:" on its own) becomes a section heading
+const LYR_WORDS='intro|verse|pre-?chorus|chorus|post-?chorus|bridge|middle ?8|breakdown|solo|outro|hook|refrain|interlude|tag|instrumental|coda|ending';
+function lyricHeading(line){
+  const t=line.trim();let m=/^\[(.{1,40})\]$/.exec(t);if(m)return m[1].trim();
+  m=new RegExp('^(('+LYR_WORDS+')(\\s*\\d+|\\s*x\\s*\\d+)?)\\s*:?$','i').exec(t);return m?m[1]:null;
+}
+function lyricsHtml(text){
+  // group into sections so a section never splits across lyric columns
+  const blocks=[];let cur={h:null,lines:[]};
+  String(text||'').replace(/\r/g,'').split('\n').forEach(l=>{
+    const h=lyricHeading(l);
+    if(h){if(cur.h||cur.lines.some(x=>x.trim()))blocks.push(cur);cur={h,lines:[]};}
+    else if(!l.trim()&&cur.lines.some(x=>x.trim())&&!cur.h){blocks.push(cur);cur={h:null,lines:[]};}
+    else cur.lines.push(l);
+  });
+  if(cur.h||cur.lines.some(x=>x.trim()))blocks.push(cur);
+  return blocks.map(b=>{while(b.lines.length&&!b.lines[0].trim())b.lines.shift();while(b.lines.length&&!b.lines[b.lines.length-1].trim())b.lines.pop();
+    return `<div class="lyr-blk">${b.h?`<div class="lyr-sec">${esc(b.h)}</div>`:''}${esc(b.lines.join('\n'))}</div>`;}).join('');
 }
 function blankSong(){return {id:newId('songs'),title:'',artist:'',capo:0,bpm:'',cats:S.cat?[S.cat]:[],sections:[{name:'Verse',chords:''},{name:'Chorus',chords:''}],lyrics:'',notes:''};}
 function songForm(){
@@ -233,7 +251,9 @@ function songForm(){
     <div class="iconbtns"><button data-act="sec-up" data-i="${i}" ${i?'':'disabled'} aria-label="Move up">↑</button><button data-act="sec-down" data-i="${i}" ${i<s.sections.length-1?'':'disabled'} aria-label="Move down">↓</button><button class="danger" data-act="sec-del" data-i="${i}" aria-label="Remove">✕</button></div>
   </div>`).join('')}
   <div class="row" style="margin:6px 0 18px">${['Throughout','Intro','Verse','Pre-Chorus','Chorus','Bridge','Outro'].map(n=>`<button class="chip" data-act="sec-add" data-n="${n}">+ ${n}</button>`).join('')}<button class="chip" data-act="sec-add" data-n="">+ Other</button></div>
-  <label>Lyrics</label><textarea data-f="lyrics" class="lyr-in" rows="${Math.min(30,Math.max(8,String(s.lyrics||'').split('\n').length+1))}" placeholder="Paste or type the lyrics. Blank lines between verses help readability.">${esc(s.lyrics||'')}</textarea>
+  <label>Lyrics <span style="text-transform:none;letter-spacing:0;font-weight:400">(put section names in square brackets, e.g. [Verse 1], or tap a button to add one where your cursor is)</span></label>
+  <div class="row" style="gap:6px;margin:0 0 8px">${['Intro','Verse','Pre-Chorus','Chorus','Bridge','Outro'].map(n=>`<button class="chip" data-act="lyr-sec" data-n="${n}">+ ${n}</button>`).join('')}</div>
+  <textarea data-f="lyrics" class="lyr-in" rows="${Math.min(30,Math.max(8,String(s.lyrics||'').split('\n').length+1))}" placeholder="Paste or type the lyrics. Blank lines between verses help readability.">${esc(s.lyrics||'')}</textarea>
   <label style="margin-top:16px">Notes</label><textarea data-f="notes" placeholder="Arrangement, cues, who starts, endings…">${esc(s.notes)}</textarea>
   <div class="toolbar">
     <button class="primary" data-act="save-song">Save song</button><button data-act="cancel-edit">Cancel</button>
@@ -407,7 +427,7 @@ function renderGig(){
         <div class="g-secs">${secs.map(sec=>`<div class="sec"><div class="n">${esc(sec.name||'Section')}</div><div class="c">${chordHtml(sectionChords(song,sec,a))}</div></div>`).join('')}</div>
         ${song.notes?`<div class="notes g-notes">${esc(song.notes)}</div>`:''}
       </div>`:''}
-      ${hasL?`<div class="g-lyrics"><div class="lyr-text">${esc(song.lyrics)}</div>${!hasC&&song.notes?`<div class="notes g-notes">${esc(song.notes)}</div>`:''}</div>`:''}
+      ${hasL?`<div class="g-lyrics"><div class="lyr-text">${lyricsHtml(song.lyrics)}</div>${!hasC&&song.notes?`<div class="notes g-notes">${esc(song.notes)}</div>`:''}</div>`:''}
     </div>
   </div>
   <div class="g-bottom">
@@ -479,6 +499,12 @@ document.addEventListener('click',e=>{
       set.songIds=l;saveSetDoc(set);break;}
     case 'set-dup':{const src=clean(setById(S.selSet));const set={...src,id:newId('sets'),name:(src.name||'Set')+' (copy)'};S.selSet=set.id;saveSetDoc(set);break;}
     case 'del-set':if(arm('del-set')){const sid=S.selSet;write('sets/'+sid,()=>db.collection('sets').doc(sid).delete()).then(ok=>{if(ok){S.selSet=null;toast('Set deleted');renderAll();}});}break;
+    case 'lyr-sec':{const t=$('[data-f=lyrics]');if(!t||!s)break;let name=el.dataset.n;
+      if(name==='Verse'){const n=(t.value.match(/^\s*\[verse\b/gim)||[]).length;name='Verse '+(n+1);}
+      const pos=t.selectionStart??t.value.length,before=t.value.slice(0,pos),after=t.value.slice(pos);
+      const pre=before===''?'':(before.endsWith('\n\n')?'':before.endsWith('\n')?'\n':'\n\n');
+      const ins=pre+'['+name+']\n';t.value=before+ins+after;s.lyrics=t.value;
+      t.rows=Math.min(30,Math.max(8,t.value.split('\n').length+1));t.focus();const c=pos+ins.length;t.setSelectionRange(c,c);break;}
     case 'cat-filter':S.cat=el.dataset.c;renderList();if(S.view==='sets')renderPane();break;
     case 'cat-toggle':{if(!s)break;const c=el.dataset.c;s.cats=s.cats||[];s.cats=s.cats.includes(c)?s.cats.filter(x=>x!==c):[...s.cats,c];
       const on=s.cats.includes(c);el.classList.toggle('on',on);el.textContent=(on?'✓ ':'')+catName(c);break;}
