@@ -413,6 +413,11 @@ function fitGig(){
   }
 }
 window.addEventListener('resize',()=>{if(S.gig)fitGig();});
+let flashOn=true;try{flashOn=localStorage.getItem('sb-flash')!=='off';}catch(e){}
+function bpmChip(song){
+  const bpm=+song.bpm||0,on=flashOn&&bpm>=30&&bpm<=300;
+  return `<span class="gi bpmtile ${on?'flash':''}" data-act="flash-toggle" title="Tap to turn the flash ${flashOn?'off':'on'}" style="--beat:${bpm?(60/bpm).toFixed(4):1}s;cursor:pointer"><span class="k">BPM <span class="beatdot"></span></span>${esc(song.bpm)}</span>`;
+}
 function renderGig(){
   const G=$('#gig');const g=S.gig;
   g.ids=g.ids.filter(songById);
@@ -426,7 +431,7 @@ function renderGig(){
   G.innerHTML=`<div class="g-top">
     <button data-act="gig-exit">✕ Exit</button>
     <button class="g-pos" data-act="gig-jump">${g.idx+1} / ${g.ids.length}${g.name?' · '+esc(g.name):''} ▾</button>
-    <div class="g-info"><span class="gi"><span class="k">Key</span>${esc(a.key||'–')}${a.key&&a.capo?`<span class="shp">${esc(transposeKey(a.key,-a.capo))} shapes</span>`:''}</span><span class="gi capo"><span class="k">Capo</span>${a.capo?a.capo:'None'}</span>${song.bpm?`<span class="gi"><span class="k">BPM</span>${esc(song.bpm)}</span>`:''}</div>
+    <div class="g-info"><span class="gi"><span class="k">Key</span>${esc(a.key||'–')}${a.key&&a.capo?`<span class="shp">${esc(transposeKey(a.key,-a.capo))} shapes</span>`:''}</span><span class="gi capo"><span class="k">Capo</span>${a.capo?a.capo:'None'}</span>${song.bpm?bpmChip(song):''}</div>
     ${transposeBar(song,true)}
   </div>
   <div class="g-body">
@@ -493,6 +498,7 @@ document.addEventListener('click',e=>{
     case 'mode':S.mode=S.mode==='shapes'?'concert':'shapes';rerender();break;
     case 'gig-song':openGig(sortedSongs().map(x=>x.id),sortedSongs().findIndex(x=>x.id===id),'All songs');break;
     case 'gig-set':{const set=setById(S.selSet);openGig((set.songIds||[]).filter(songById),0,set.name);break;}
+    case 'flash-toggle':flashOn=!flashOn;try{localStorage.setItem('sb-flash',flashOn?'on':'off');}catch(e){}renderGig();toast(flashOn?'Tempo flash on':'Tempo flash off');break;
     case 'gig-exit':closeGig();break;
     case 'gig-next':gigMove(1);break;
     case 'gig-prev':gigMove(-1);break;
