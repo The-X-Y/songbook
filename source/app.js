@@ -215,9 +215,9 @@ function songDetail(){
   if(!song)return `<div class="empty"><h2>${S.songs.length?'Pick a song':'Your songbook is empty'}</h2>${S.songs.length?'Choose a song on the left, or add a new one.':'Add your gig-ready songs with <b>+ Song</b>. It\'s easiest on the laptop, and they\'ll show up on the iPad.'}</div>`;
   const a=arr(song);
   const inSets=S.sets.filter(s=>(s.songIds||[]).includes(song.id));
-  return `<div class="row" style="justify-content:space-between;align-items:flex-start">
+  return `<div class="row songhead" style="justify-content:space-between;align-items:flex-start">
     <div class="row" style="flex-wrap:nowrap;align-items:flex-start;gap:6px">${starBtn(song,'big')}<div><h1 class="h-title">${esc(song.title)}</h1><div class="h-artist">${esc(song.artist||'')}</div>${(song.cats||[]).length?`<div class="row" style="gap:6px;margin-top:8px">${catPills(song)}</div>`:''}</div></div>
-    <div class="row"><button data-act="edit-song">Edit</button><button class="primary" data-act="gig-song" data-id="${song.id}">Gig view</button></div></div>
+    <div class="row songhead-btns"><button data-act="edit-song">Edit</button><button class="primary" data-act="gig-song" data-id="${song.id}">Gig view</button></div></div>
   <div class="tiles">${tilesHtml(song,a)}</div>
   ${transposeBar(song,false)}
   ${(song.sections||[]).length?`<div class="sections">${song.sections.map(sec=>`<div class="sec"><div class="n">${esc(sec.name||'Section')}</div><div class="c">${chordHtml(sectionChords(song,sec,a))}</div></div>`).join('')}</div>`:'<div class="sub">No chords yet.</div>'}
@@ -473,8 +473,9 @@ function settingsView(){
   <h1 class="h-title" style="font-size:24px;margin-top:34px">Backup</h1>
   <p class="sub">Copies every song and setlist as text you can paste into a note or email to keep safe.</p>
   <button data-act="backup">Copy backup</button>
-  <h1 class="h-title" style="font-size:24px;margin-top:34px">On the iPad</h1>
-  <p class="sub" style="line-height:1.6">Everything is stored on this device, so the app opens and works with no signal. Changes made offline sync next time you're online. Set Auto-Lock to Never during a gig. In gig view, swipe or use the Prev and Next buttons to move between songs. A Bluetooth page-turner pedal works too.</p>
+  <h1 class="h-title" style="font-size:24px;margin-top:34px">At gigs</h1>
+  <p class="sub" style="line-height:1.6">Everything is stored on this device, so the app opens and works with no signal. Changes made offline sync next time you're online. The screen stays awake while gig view is open. On a phone, turn it sideways in gig view to see chords and lyrics side by side. In gig view, swipe or use the Prev and Next buttons to move between songs. A Bluetooth page-turner pedal works too.</p>
+  <p class="sub" style="line-height:1.6"><b>Android phone:</b> open the app in Chrome, tap the ⋮ menu, then <b>Add to Home screen</b> (or <b>Install app</b>). It then opens full screen like a normal app. <b>iPad or iPhone:</b> in Safari tap Share, then <b>Add to Home Screen</b>.</p>
   <h1 class="h-title" style="font-size:24px;margin-top:34px">Account</h1>
   <p class="sub">Signed in as ${esc(S.account)}</p>
   <div class="toolbar"><button data-act="update-app">Check for app update</button><button class="danger ${S.armed==='signout'?'armed':''}" data-act="signout">${S.armed==='signout'?'Tap again to sign out':'Sign out'}</button></div>
@@ -497,7 +498,7 @@ function fitGig(){
     // at least the first 4 bars of every line should sit on one row
     const wraps=()=>[...secs.querySelectorAll('.cl')].some(c=>{const b=c.querySelectorAll('.bar,.ch1');if(b.length<2)return c.scrollWidth>c.clientWidth+1;const last=b[Math.min(3,b.length-1)];return last.offsetTop>b[0].offsetTop+2||c.scrollWidth>c.clientWidth+1;});
     const run=cols=>{
-      setCols(cols);let size=80,k=1;setC(size);setK(k);
+      setCols(cols);let size=fitsPage?80:52,k=1;setC(size);setK(k);
       while(size>14&&((fitsPage&&over())||(size>18&&wraps()))){size-=size>40?4:2;setC(size);}
       while(fitsPage&&over()&&k>0.5){k=Math.round((k-0.05)*100)/100;setK(k);}
       while(fitsPage&&over()&&size>9){size-=1;setC(size);}
@@ -510,7 +511,7 @@ function fitGig(){
   if(lyr){
     const txt=lyr.querySelector('.lyr-text');
     const over=()=>lyr.scrollHeight>lyr.clientHeight+1||txt.scrollWidth>txt.clientWidth+1;
-    const run=cols=>{txt.style.columnCount=cols;let f=34;txt.style.fontSize=f+'px';while(fitsPage&&over()&&f>9){f-=f>20?2:1;txt.style.fontSize=f+'px';}return {cols,f};};
+    const run=cols=>{txt.style.columnCount=cols;let f=fitsPage?34:22;txt.style.fontSize=f+'px';while(fitsPage&&over()&&f>9){f-=f>20?2:1;txt.style.fontSize=f+'px';}return {cols,f};};
     let best=run(1);
     if(fitsPage){const r=run(2);if(r.f>=best.f*1.2)best=r;}
     run(best.cols);

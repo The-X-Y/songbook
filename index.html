@@ -227,7 +227,7 @@ textarea.lyr-ta{min-height:64px;line-height:1.5;resize:vertical}
 .gearchip .k{font-size:10px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase;font-weight:700}
 .g-gear+.alts{margin-left:12px!important}
 .mback{display:none}
-@media (max-width:760px){
+@media (max-width:760px) and (orientation:portrait),(max-width:500px){
   body{overflow:auto}
   #app{height:auto;min-height:100vh}
   .top{flex-wrap:wrap;gap:8px;padding:8px 12px;position:sticky;top:0;z-index:5}
@@ -296,7 +296,7 @@ textarea.lyrics-in{min-height:180px;line-height:1.5;resize:vertical}
 .g-lyrics .ly-body{column-gap:28px;column-rule:1px solid #221e40}
 .g-lyrics .ly-h{font-size:calc(var(--lf)*.55);color:var(--accent)}
 .g-side .tile.big .v{font-size:34px}
-@media (max-width:760px){
+@media (max-width:760px) and (orientation:portrait),(max-width:500px){
   .detail-cols{grid-template-columns:1fr}
   .g-body,.g-body.nolyrics{grid-template-columns:1fr!important}
   .g-lyrics{overflow:visible;border-left:0;border-top:1px solid #221e40}
@@ -314,6 +314,45 @@ textarea.lyrics-in{min-height:180px;line-height:1.5;resize:vertical}
 .sec .n,.lyr-sec,.lyr-h,.ly-h,.lyrics-box>.n,.g-lyrics .ly-h{color:var(--c-sec,var(--accent))}
 .lyr-text,.lyrics,.lyrics-box,.lyr-blk,.g-lyrics .ly-body{color:var(--c-lyric,var(--text))}
 .w-alex{--sing:var(--c-alex,#b46cff)}.w-carey{--sing:var(--c-carey,#4fd1f0)}.w-both{--sing:var(--c-both,#f4b942)}.w-harmony{--sing:var(--c-harmony,#ff7ab6)}
+@media (max-width:760px) and (orientation:portrait),(max-width:500px){
+  .songhead{flex-direction:column;align-items:stretch!important;gap:12px}
+  .songhead-btns{width:100%}.songhead-btns button{flex:1}
+  .setgrid{grid-template-columns:minmax(0,1fr)!important}
+  .setgrid>*,.setcol,.libcol{min-width:0}
+  .setrow>div{min-width:0;overflow-wrap:anywhere}
+  .fontgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .fontpick{padding:10px 12px}.fontpick .fp-n{font-size:15px}.fontpick .fp-c{font-size:14px}
+  .colgrid{grid-template-columns:minmax(0,1fr)}
+  .g-top{gap:6px;padding:6px 8px}
+  .g-top button{min-height:40px;padding:6px 10px}
+  .g-pos{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .g-info{gap:6px}.gi{padding:4px 8px}
+  .g-tools{gap:4px}.g-tools .val{min-width:30px}
+  #gig .g-cols{flex:0 0 auto;grid-auto-rows:auto}
+  #gig .g-chords,#gig .g-lyrics{height:auto;max-height:none;flex:none}
+}
+@media (max-width:400px){
+  .brand{font-size:14px}.top .sync{padding:4px 6px}
+  .tiles .v{font-size:22px}
+}
+@media (max-height:500px) and (orientation:landscape){
+  .g-top{gap:6px;padding:4px 8px}
+  .g-top button{min-height:36px;padding:4px 10px}
+  .gi{padding:2px 8px}
+  #gig .g-body{padding:6px 12px 0}
+  .g-bottom{padding:4px 10px!important}
+  .g-bottom button{min-height:40px!important;padding:4px 14px}
+  .g-next .lab{font-size:10px}
+  .top{padding:6px 12px}
+  .g-top button{white-space:nowrap}
+  .g-pos{flex:1 1 auto;min-width:50px;overflow:hidden;text-overflow:ellipsis}
+  .g-top>*{flex-shrink:0}.g-top>.g-pos{flex-shrink:1}
+  #gig .g-title{font-size:22px!important}
+  .g-artist{font-size:14px}
+  .g-head{margin-bottom:6px;gap:8px;align-items:center}
+  .g-gear .gi{padding:1px 7px;font-size:14px}.g-gear .gi .k{font-size:9px}
+  .g-next .lab{display:none}
+}
 </style>
 </head>
 <body>
