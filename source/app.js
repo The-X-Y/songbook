@@ -6,15 +6,15 @@ const KEYS=['C','C#','Db','D','Eb','E','F','F#','Gb','G','Ab','A','Bb','B','Cm',
 const CACHE='xy-songbook-cache-v1';
 import {transposeKey,transposeLine,capoOptions,arrangement,shapeNames,namesForKey,detectKey,keyName,mod12} from './theory.js';
 
-const S={songs:[],sets:[],cats:[],cat:'',view:'songs',selSong:null,editing:null,selSet:null,q:'',setQ:'',tr:{},mode:'shapes',sort:'az',gig:null,jump:false,armed:null};
+const S={songs:[],sets:[],cats:[],gear:[],cat:'',lead:'',view:'songs',selSong:null,editing:null,selSet:null,q:'',setQ:'',tr:{},mode:'shapes',sort:'az',gig:null,jump:false,armed:null};
 
 // ---------- cache ----------
-function loadCache(){try{const c=JSON.parse(localStorage.getItem(CACHE)||'null');if(c){S.songs=c.songs||[];S.sets=c.sets||[];S.cats=c.cats||[];}}catch(e){}}
-function saveCache(){try{localStorage.setItem(CACHE,JSON.stringify({songs:S.songs,sets:S.sets,cats:S.cats}));}catch(e){}}
+function loadCache(){try{const c=JSON.parse(localStorage.getItem(CACHE)||'null');if(c){S.songs=c.songs||[];S.sets=c.sets||[];S.cats=c.cats||[];S.gear=c.gear||[];}}catch(e){}}
+function saveCache(){try{localStorage.setItem(CACHE,JSON.stringify({songs:S.songs,sets:S.sets,cats:S.cats,gear:S.gear}));}catch(e){}}
 
 // ---------- sync ----------
 let db=null;
-const meta={songs:null,sets:null,cats:null};
+const meta={songs:null,sets:null,cats:null,gear:null};
 function setSync(kind,text){$('#sync').innerHTML=`<span class="dot ${kind}"></span>${esc(text)}`;}
 function updateSync(){
   const m=Object.values(meta);
@@ -58,6 +58,7 @@ function initDb(adapter){
   const fail=e=>{toast('Sync problem: '+(e&&e.code||'error'));setSync('off','Sync stopped, reopen the app');};
   db.collection('songs').onSnapshot(snap=>{S.songs=snap.docs.map(d=>({id:d.id,...clean(d.data())}));meta.songs=snap.metadata;saveCache();updateSync();refresh();},fail);
   db.collection('sets').onSnapshot(snap=>{S.sets=snap.docs.map(d=>({id:d.id,...clean(d.data())}));meta.sets=snap.metadata;saveCache();updateSync();refresh();},fail);
+  db.doc('config/gear').onSnapshot(snap=>{S.gear=snap.exists?clean(snap.data().list||[]):[];meta.gear=snap.metadata;saveCache();updateSync();refresh();},fail);
   db.doc('config/categories').onSnapshot(snap=>{S.cats=snap.exists?clean(snap.data().list||[]):[];meta.cats=snap.metadata;saveCache();updateSync();refresh();},fail);
 }
 
@@ -78,13 +79,23 @@ function sortBar(){return `<div class="sortbar">${[['az','A–Z'],['bpm','BPM'],
 function shapeKey(song){return song.keyOv&&song.keyOv.idx!=null?song.keyOv:detectKey(song);}
 function soundingKey(song){const k=shapeKey(song);return k?{idx:mod12(k.idx+(+song.capo||0)),minor:k.minor}:null;}
 function soundingKeyName(song){const k=soundingKey(song);return k?keyName(k.idx,k.minor):'';}
-function infoLine(s){return [s.artist,s.bpm?s.bpm+' bpm':'',soundingKeyName(s)].filter(Boolean).join(' - ');}
+function infoLine(s){return [s.artist,s.bpm?s.bpm+' bpm':'',soundingKeyName(s),s.lead?(s.lead==='Both'?'Both lead':s.lead+' lead'):''].filter(Boolean).join(' - ');}
+// Singers: colour for each, used for lead and for who sings each lyric section
+const SINGERS=['Alex','Carey','Both','Harmony'];
+const singerCls=w=>w?'w-'+String(w).toLowerCase():'';
+// This device's instrument (Carey's iPad can be set to piano: concert-pitch chords, no capo)
+let INST='guitar';try{INST=localStorage.getItem('xy-inst')||'guitar';}catch(e){}
+const isPiano=()=>INST==='piano';
+const gearVal=(s,g)=>String(((s.gearVals||{})[g.id])||'').trim();
 const songById=id=>S.songs.find(s=>s.id===id);
 const setById=id=>S.sets.find(s=>s.id===id);
 const sortCats=list=>[...list].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
 const catName=id=>{const c=S.cats.find(c=>c.id===id);return c?c.name:'';};
 const catPills=s=>(s.cats||[]).map(catName).filter(Boolean).sort().map(n=>`<span class="pill cat">${esc(n)}</span>`).join('');
-const inCat=s=>!S.cat||(s.cats||[]).includes(S.cat);
+const inCat=s=>(!S.cat||(s.cats||[]).includes(S.cat))&&(!S.lead||(S.lead==='Both'?s.lead==='Both':(s.lead===S.lead||s.lead==='Both')));
+function leadBar(){
+  return `<div class="catbar leadbar"><span class="lbl">Lead:</span>${['','Alex','Carey','Both'].map(l=>`<button class="chip ${S.lead===l?'on':''} ${singerCls(l)}" data-act="lead-filter" data-l="${l}">${l||'All'}</button>`).join('')}</div>`;
+}
 function catBar(){
   if(!S.cats.length)return '';
   if(S.cat&&!S.cats.some(c=>c.id===S.cat))S.cat='';
@@ -94,7 +105,7 @@ function trState(id){return S.tr[id]||{t:0,capo:null};}
 function arr(song){return arrangement({...song,key:soundingKeyName(song)},S.tr[song.id]);}
 function capoText(c){return c?('Fret '+c):'None';}
 function sectionChords(song,sec,a){
-  if(S.mode==='concert'){const total=(+song.capo||0)+a.t;return transposeLine(sec.chords,total,namesForKey(a.key));}
+  if(S.mode==='concert'||isPiano()){const total=(+song.capo||0)+a.t;return transposeLine(sec.chords,total,namesForKey(a.key));}
   return transposeLine(sec.chords,a.shift,shapeNames(song,a));
 }
 function chordHtml(str){
@@ -114,7 +125,9 @@ function chordLineHtml(str){
 }
 function changeWarnings(a,b){
   const w=[];const ca=arr(a).capo,cb=arr(b).capo;
-  if(ca!==cb)w.push(cb?(ca?`Capo ${ca} → ${cb}`:`Capo on: fret ${cb}`):'Capo off');
+  if(!isPiano()&&ca!==cb)w.push(cb?(ca?`Capo ${ca} → ${cb}`:`Capo on: fret ${cb}`):'Capo off');
+  if(b.lead&&a.lead!==b.lead)w.push(b.lead==='Both'?'Both lead':b.lead+' leads');
+  S.gear.forEach(g=>{const vb=gearVal(b,g);if(vb&&vb!==gearVal(a,g))w.push(g.name+': '+vb);});
   return w;
 }
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600);}
@@ -136,11 +149,11 @@ function renderList(){
     const head=$('#list .list-head');
     if(!head.dataset.v||head.dataset.v!=='songs'){head.dataset.v='songs';head.innerHTML=`<input id="q" placeholder="Search ${S.songs.length} song${S.songs.length===1?'':'s'}" value="${esc(S.q)}"><button class="primary" data-act="new-song" style="white-space:nowrap">+ Song</button><div id="sort-songs" style="width:100%"></div>`;}
     else{const qi=$('#q');if(qi&&document.activeElement!==qi)qi.placeholder=`Search ${S.songs.length} song${S.songs.length===1?'':'s'}`;}
-    const sb=$('#sort-songs');if(sb)sb.innerHTML=sortBar()+catBar();
+    const sb=$('#sort-songs');if(sb)sb.innerHTML=sortBar()+catBar()+leadBar();
     $('#list .list-body').innerHTML=items.length?items.map(s=>`<div class="item ${S.selSong===s.id?'sel':''}" data-act="pick-song" data-id="${s.id}">
       ${starBtn(s)}<div class="grow"><div class="t">${esc(s.title)}</div><div class="a">${esc(infoLine(s))}</div></div>
 ${+s.capo?`<span class="pill capo">C${+s.capo}</span>`:''}</div>`).join('')
-      :`<div class="empty" style="margin-top:40px">${(S.songs.length?(S.cat?'No songs in this category':'No matches'):'No songs yet')}</div>`;
+      :`<div class="empty" style="margin-top:40px">${(S.songs.length?(S.cat||S.lead?'No songs match these filters':'No matches'):'No songs yet')}</div>`;
   }else{
     const head=$('#list .list-head');
     head.dataset.v='sets';head.innerHTML=`<div style="flex:1;font-weight:700;align-self:center">Setlists</div><button data-act="paste-open">Paste</button><button class="primary" data-act="new-set">+ Set</button>`;
@@ -177,19 +190,21 @@ function transposeBar(song,big){
     <span class="val">${st.t>0?'+':''}${st.t}</span>
     <button data-act="tr" data-d="1" data-id="${song.id}" aria-label="Up a semitone">+</button>
     ${a.changed?`<button class="ghost" data-act="tr-reset" data-id="${song.id}">Reset</button>`:''}
-    <button class="ghost ${S.mode==='concert'?'mode-on':''}" data-act="mode">${S.mode==='concert'?'Concert pitch':'Shapes'}</button>
+    ${isPiano()?'':`<button class="ghost ${S.mode==='concert'?'mode-on':''}" data-act="mode">${S.mode==='concert'?'Concert pitch':'Shapes'}</button>`}
     ${a.changed?`<button class="${big?'primary':''}" data-act="tr-save" data-id="${song.id}" style="white-space:nowrap">${big?'Save key':'Save as new key'}</button>`:''}
   </div>
-  ${!big&&opts.length?`<div class="alts" style="margin:-6px 0 16px"><span class="lbl">Or move the capo:</span>${opts.map(o=>`<button class="chip ${o.capo===a.capo?'on':''}" data-act="tr-capo" data-id="${song.id}" data-c="${o.capo}">${o.capo?'Capo '+o.capo:'No capo'}</button>`).join('')}</div>`:''}`;
+  ${!big&&!isPiano()&&opts.length?`<div class="alts" style="margin:-6px 0 16px"><span class="lbl">Or move the capo:</span>${opts.map(o=>`<button class="chip ${o.capo===a.capo?'on':''}" data-act="tr-capo" data-id="${song.id}" data-c="${o.capo}">${o.capo?'Capo '+o.capo:'No capo'}</button>`).join('')}</div>`:''}`;
 }
 function keyTile(a,cls,big){
-  const shapes=a.key&&a.capo?transposeKey(a.key,-a.capo)+' shapes':'';
+  const shapes=!isPiano()&&a.key&&a.capo?transposeKey(a.key,-a.capo)+' shapes':'';
   return `<div class="tile ${cls}"><div class="k">Key</div><div class="v"${big?' style="font-size:30px"':''}>${esc(a.key||'–')}</div>${shapes?`<div class="sub" style="margin-top:2px">${esc(shapes)}</div>`:''}</div>`;
 }
 function tilesHtml(song,a){
   return `  ${keyTile(a,'')}
-  <div class="tile capo"><div class="k">Capo</div><div class="v">${capoText(a.capo)}</div></div>
-  <div class="tile"><div class="k">BPM</div><div class="v">${esc(song.bpm||'–')}</div></div>`;
+  ${isPiano()?'':`<div class="tile capo"><div class="k">Capo</div><div class="v">${capoText(a.capo)}</div></div>`}
+  <div class="tile"><div class="k">BPM</div><div class="v">${esc(song.bpm||'–')}</div></div>
+  ${song.lead?`<div class="tile ${singerCls(song.lead)}"><div class="k">Lead</div><div class="v sing">${esc(song.lead)}</div></div>`:''}
+  ${S.gear.map(g=>gearVal(song,g)?`<div class="tile hl"><div class="k">${esc(g.name)}</div><div class="v">${esc(gearVal(song,g))}</div></div>`:'').join('')}`;
 }
 function songDetail(){
   const song=songById(S.selSong);
@@ -203,7 +218,7 @@ function songDetail(){
   ${transposeBar(song,false)}
   ${(song.sections||[]).length?`<div class="sections">${song.sections.map(sec=>`<div class="sec"><div class="n">${esc(sec.name||'Section')}</div><div class="c">${chordHtml(sectionChords(song,sec,a))}</div></div>`).join('')}</div>`:'<div class="sub">No chords yet.</div>'}
   ${song.notes?`<div class="notes">${esc(song.notes)}</div>`:''}
-  ${song.lyrics?`<h2 class="lyr-h">Lyrics</h2><div class="notes lyrics">${lyricsHtml(song.lyrics)}</div>`:''}
+  ${song.lyrics?`<h2 class="lyr-h">Lyrics</h2><div class="notes lyrics">${lyricsHtml(song)}</div>`:''}
   <div class="toolbar" style="margin-top:22px">
     <select data-act="add-to-set" data-id="${song.id}" style="max-width:320px"><option value="">Add to setlist…</option>${S.sets.map(s=>`<option value="${s.id}">${esc(s.name||'Untitled set')}</option>`).join('')}</select>
     ${inSets.length?`<span class="sub" style="align-self:center">In: ${inSets.map(s=>esc(s.name)).join(', ')}</span>`:''}
@@ -229,10 +244,15 @@ function lyricBlocks(text){
 }
 const lyricsToSecs=text=>lyricBlocks(text).map(b=>({name:b.h||'',text:b.lines.join('\n')}));
 const secsToLyrics=secs=>secs.map(x=>(x.name.trim()?'['+x.name.trim()+']\n':'')+String(x.text||'').replace(/\s+$/,'')).join('\n\n');
-function lyricsHtml(text){
+function songLyricBlocks(song){
+  if((song.lyricSecs||[]).length)return song.lyricSecs.filter(x=>String(x.name||'').trim()||String(x.text||'').trim()).map(x=>({h:String(x.name||'').trim(),who:x.who||'',lines:String(x.text||'').replace(/\s+$/,'').split('\n')}));
+  return lyricBlocks(song.lyrics);
+}
+function lyricsHtml(song){
   // one block per section, so a section never splits across lyric columns
-  return lyricBlocks(text).map(b=>{
-    return `<div class="lyr-blk">${b.h?`<div class="lyr-sec">${esc(b.h)}</div>`:''}${esc(b.lines.join('\n'))}</div>`;}).join('');
+  return songLyricBlocks(song).map(b=>{
+    const who=b.who?`<span class="who">${esc(b.who)}</span>`:'';
+    return `<div class="lyr-blk ${singerCls(b.who)}">${b.h||who?`<div class="lyr-sec">${esc(b.h||'')}${b.h&&who?' · ':''}${who}</div>`:''}${esc(b.lines.join('\n'))}</div>`;}).join('');
 }
 function blankSong(){return {id:newId('songs'),title:'',artist:'',capo:0,bpm:'',cats:S.cat?[S.cat]:[],sections:[{name:'Verse',chords:''},{name:'Chorus',chords:''}],lyricSecs:[{name:'Verse 1',text:''},{name:'Chorus',text:''}],lyrics:'',notes:''};}
 function songForm(){
@@ -248,6 +268,11 @@ function songForm(){
     <div><label>Capo</label><select data-f="capo">${[0,1,2,3,4,5,6,7,8,9].map(n=>opt(n,n?'Fret '+n:'No capo',+s.capo||0)).join('')}</select></div>
     <div><label>BPM</label><div class="row" style="flex-wrap:nowrap;gap:6px"><input data-f="bpm" inputmode="numeric" value="${esc(s.bpm||'')}" placeholder="e.g. 120" style="min-width:0"><button data-act="bpm-lookup" style="white-space:nowrap;padding:10px">Look up</button></div></div>
   </div>
+  <div class="grid2 g3">
+    <div><label>Lead singer</label><select data-f="lead">${['','Alex','Carey','Both'].map(l=>opt(l,l||'–',s.lead||'')).join('')}</select></div>
+    ${S.gear.map(g=>`<div><label>${esc(g.name)}</label><input data-gear="${g.id}" value="${esc(((s.gearVals||{})[g.id])||'')}" placeholder="e.g. 12"></div>`).join('')}
+  </div>
+  ${S.gear.length?'':'<div class="sub" style="margin:-6px 0 14px">Add gear like Looper or Synth in Settings to note a preset for each song.</div>'}
   <label>Categories</label>
   <div class="row" style="gap:6px;margin-bottom:18px" id="cat-pick">${S.cats.length?sortCats(S.cats).map(c=>`<button class="chip ${(s.cats||[]).includes(c.id)?'on':''}" data-act="cat-toggle" data-c="${c.id}">${(s.cats||[]).includes(c.id)?'✓ ':''}${esc(c.name)}</button>`).join(''):'<span class="sub">No categories yet. Add them in Settings, then tick the ones that fit each song.</span>'}</div>
   <label>Sections and chords <span style="text-transform:none;letter-spacing:0;font-weight:400">(write the shapes you play with the capo on, e.g. <span style="font-family:var(--mono)">| G | D | Em C | x2</span>)</span></label>
@@ -257,9 +282,10 @@ function songForm(){
     <div class="iconbtns"><button data-act="sec-up" data-i="${i}" ${i?'':'disabled'} aria-label="Move up">↑</button><button data-act="sec-down" data-i="${i}" ${i<s.sections.length-1?'':'disabled'} aria-label="Move down">↓</button><button class="danger" data-act="sec-del" data-i="${i}" aria-label="Remove">✕</button></div>
   </div>`).join('')}
   <div class="row" style="margin:6px 0 18px">${['Throughout','Intro','Verse','Pre-Chorus','Chorus','Bridge','Outro'].map(n=>`<button class="chip" data-act="sec-add" data-n="${n}">+ ${n}</button>`).join('')}<button class="chip" data-act="sec-add" data-n="">+ Other</button></div>
-  <label>Lyrics</label>
-  ${(s.lyricSecs||[]).map((sec,i)=>`<div class="secedit">
+  <label>Lyrics <span style="text-transform:none;letter-spacing:0;font-weight:400">(pick who sings each section: it's colour-coded in gig view)</span></label>
+  ${(s.lyricSecs||[]).map((sec,i)=>`<div class="secedit lyr-row ${singerCls(sec.who)}">
     <input data-lsec="${i}" data-k="name" list="lyrnames" value="${esc(sec.name)}" placeholder="Section">
+    <select data-lsec="${i}" data-k="who" aria-label="Who sings">${['',...SINGERS].map(w=>opt(w,w||'Who sings?',sec.who||'')).join('')}</select>
     <textarea class="lyr-ta" data-lsec="${i}" data-k="text" rows="${Math.max(2,String(sec.text||'').split('\n').length)}" placeholder="Lyrics for this section">${esc(sec.text)}</textarea>
     <div class="iconbtns"><button data-act="lsec-up" data-i="${i}" ${i?'':'disabled'} aria-label="Move up">↑</button><button data-act="lsec-down" data-i="${i}" ${i<s.lyricSecs.length-1?'':'disabled'} aria-label="Move down">↓</button><button class="danger" data-act="lsec-del" data-i="${i}" aria-label="Remove">✕</button></div>
   </div>`).join('')}
@@ -346,7 +372,7 @@ function setDetail(){
   </div>
   <div class="libcol">
     <label>Add songs <span style="text-transform:none;letter-spacing:0;font-weight:400">(tap to add)</span></label>
-    ${sortBar()}${catBar()}
+    ${sortBar()}${catBar()}${leadBar()}
     <input id="set-q" placeholder="Search ${S.songs.length} song${S.songs.length===1?'':'s'}" value="${esc(S.setQ)}">
     <div class="search-results lib-list">${results.length?results.map(s=>{const inSet=ids.includes(s.id);return `<div class="item ${inSet?'in':''}" data-act="set-add" data-id="${s.id}">${starBtn(s)}<div class="grow"><div class="t">${esc(s.title)}</div><div class="a">${esc(infoLine(s))}</div></div>${inSet?'<span class="pill">✓ in set</span>':'<span class="pill add">+ add</span>'}</div>`;}).join(''):`<div class="empty" style="margin:30px 0">${S.songs.length?'No matches':'No songs yet'}</div>`}</div>
   </div>
@@ -415,6 +441,13 @@ function settingsView(){
   <p class="sub">Make your own categories, like the sections of your repertoire. Each song can be in as many as you like, and you can filter the song list and setlist builder by them.</p>
   ${cats.map((c,i)=>`<div class="secedit bankrow" style="grid-template-columns:1fr auto"><input data-cat-i="${i}" value="${esc(c.name)}" placeholder="Category name"><div class="iconbtns"><button class="danger" data-act="cat-del" data-i="${i}" aria-label="Remove">✕</button></div></div>`).join('')}
   <div class="toolbar"><button data-act="cat-add">+ Add category</button><button class="primary" data-act="cat-save" ${S.catDraft?'':'disabled'}>Save categories</button></div>
+  <h1 class="h-title" style="font-size:24px;margin-top:34px">This device</h1>
+  <p class="sub">Who's playing on this device? On <b>Piano</b>, chords always show at concert pitch and capo details are hidden. Each device remembers its own choice, so Carey's iPad can be on Piano and Alex's on Guitar.</p>
+  <div class="row" style="gap:8px"><button class="${INST==='guitar'?'primary':''}" data-act="inst" data-v="guitar">Guitar</button><button class="${INST==='piano'?'primary':''}" data-act="inst" data-v="piano">Piano</button></div>
+  <h1 class="h-title" style="font-size:24px;margin-top:34px">Gear</h1>
+  <p class="sub">List the kit that changes from song to song, like Looper, Drum machine, Synth or Keys sound. Each song gets a box for each one, and gig view shows them and warns when the next song needs a change.</p>
+  ${(S.gearDraft||S.gear).map((g,i)=>`<div class="secedit bankrow" style="grid-template-columns:1fr auto"><input data-gear-i="${i}" value="${esc(g.name)}" placeholder="e.g. Looper preset"><div class="iconbtns"><button class="danger" data-act="gear-del" data-i="${i}" aria-label="Remove">✕</button></div></div>`).join('')}
+  <div class="toolbar"><button data-act="gear-add">+ Add gear</button>${(S.gearDraft||S.gear).length?'':'<button data-act="gear-defaults">Start with Looper, Drum machine, Synth, Keys sound</button>'}<button class="primary" data-act="gear-save" ${S.gearDraft?'':'disabled'}>Save gear</button></div>
   <h1 class="h-title" style="font-size:24px;margin-top:34px">Import songs</h1>
   <p class="sub">Add lots of songs at once. Choose a spreadsheet saved as CSV with Artist and Song columns, or paste a list with one song per line (e.g. "Dreams - Fleetwood Mac"). Songs already in the songbook are skipped.</p>
   ${importView()}
@@ -488,19 +521,20 @@ function renderGig(){
   G.innerHTML=`<div class="g-top">
     <button data-act="gig-exit">✕ Exit</button>
     <button class="g-pos" data-act="gig-jump">${g.idx+1} / ${g.ids.length}${g.name?' · '+esc(g.name):''} ▾</button>
-    <div class="g-info"><span class="gi"><span class="k">Key</span>${esc(a.key||'–')}${a.key&&a.capo?`<span class="shp">${esc(transposeKey(a.key,-a.capo))} shapes</span>`:''}</span><span class="gi capo"><span class="k">Capo</span>${a.capo?a.capo:'None'}</span>${song.bpm?bpmChip(song):''}</div>
+    <div class="g-info"><span class="gi"><span class="k">Key</span>${esc(a.key||'–')}${!isPiano()&&a.key&&a.capo?`<span class="shp">${esc(transposeKey(a.key,-a.capo))} shapes</span>`:''}</span>${isPiano()?'':`<span class="gi capo"><span class="k">Capo</span>${a.capo?a.capo:'None'}</span>`}${song.bpm?bpmChip(song):''}${song.lead?`<span class="gi ${singerCls(song.lead)}"><span class="k">Lead</span><span class="sing">${esc(song.lead)}</span></span>`:''}</div>
     ${transposeBar(song,true)}
   </div>
   <div class="g-body">
     <div class="g-head"><h1 class="g-title">${starMark(song)}${esc(song.title)}</h1><div class="g-artist">${esc(song.artist||'')}</div>
-      ${opts.length?`<div class="alts" style="margin-left:auto"><span class="lbl">Or move the capo:</span>${opts.map(o=>`<button class="chip ${o.capo===a.capo?'on':''}" data-act="tr-capo" data-id="${song.id}" data-c="${o.capo}">${o.capo?'Capo '+o.capo:'No capo'}</button>`).join('')}</div>`:''}
-      ${S.mode==='concert'?'<span class="warn" style="margin-left:auto">Concert pitch, not shapes</span>':''}</div>
+      ${S.gear.some(g=>gearVal(song,g))?`<div class="g-gear">${S.gear.filter(g=>gearVal(song,g)).map(g=>`<span class="gearchip"><span class="k">${esc(g.name)}</span>${esc(gearVal(song,g))}</span>`).join('')}</div>`:''}
+      ${!isPiano()&&opts.length?`<div class="alts" style="margin-left:auto"><span class="lbl">Or move the capo:</span>${opts.map(o=>`<button class="chip ${o.capo===a.capo?'on':''}" data-act="tr-capo" data-id="${song.id}" data-c="${o.capo}">${o.capo?'Capo '+o.capo:'No capo'}</button>`).join('')}</div>`:''}
+      ${!isPiano()&&S.mode==='concert'?'<span class="warn" style="margin-left:auto">Concert pitch, not shapes</span>':''}</div>
     <div class="g-cols ${(hasC||!hasL)&&hasL?'two':''}">
       ${hasC||!hasL?`<div class="g-chords">
         <div class="g-secs">${secs.map(sec=>`<div class="sec"><div class="n">${esc(sec.name||'Section')}</div><div class="c">${chordHtml(sectionChords(song,sec,a))}</div></div>`).join('')}</div>
         ${song.notes?`<div class="notes g-notes">${esc(song.notes)}</div>`:''}
       </div>`:''}
-      ${hasL?`<div class="g-lyrics"><div class="lyr-text">${lyricsHtml(song.lyrics)}</div>${!hasC&&song.notes?`<div class="notes g-notes">${esc(song.notes)}</div>`:''}</div>`:''}
+      ${hasL?`<div class="g-lyrics"><div class="lyr-text">${lyricsHtml(song)}</div>${!hasC&&song.notes?`<div class="notes g-notes">${esc(song.notes)}</div>`:''}</div>`:''}
     </div>
   </div>
   <div class="g-bottom">
@@ -522,16 +556,17 @@ document.addEventListener('click',e=>{
       saveSongDoc({...clean(song),starred:on});toast(on?'Starred':'Unstarred');break;}
     case 'sort':S.sort=el.dataset.s;renderList();if(S.view==='sets')renderPane();break;
     case 'back':if(S.view==='songs'){S.editing=null;S.selSong=null;}else{S.selSet=null;S.paste=null;}S.armed=null;renderAll();window.scrollTo(0,0);break;
-    case 'view':S.view=el.dataset.view;S.editing=null;S.catDraft=null;renderAll();break;
+    case 'view':S.view=el.dataset.view;S.editing=null;S.catDraft=null;S.gearDraft=null;renderAll();break;
     case 'pick-song':if(S.editing&&!confirmLeave())return;S.editing=null;S.selSong=id;S.armed=null;renderAll();break;
     case 'new-song':S.view='songs';S.editing=blankSong();renderAll();setTimeout(()=>{const t=$('[data-f=title]');t&&t.focus();},30);break;
-    case 'edit-song':{S.editing=clean(songById(S.selSong));const e=S.editing;e.sections=e.sections||[];e.lyricSecs=lyricsToSecs(e.lyrics||'');
+    case 'edit-song':{S.editing=clean(songById(S.selSong));const e=S.editing;e.sections=e.sections||[];e.lyricSecs=(e.lyricSecs||[]).length?e.lyricSecs:lyricsToSecs(e.lyrics||'');
       e.keySound=e.keyOv&&e.keyOv.idx!=null?mod12(e.keyOv.idx+(+e.capo||0))+'|'+(e.keyOv.minor?1:0):'';renderPane();break;}
     case 'cancel-edit':S.editing=null;S.armed=null;renderPane();break;
     case 'save-song':{
       if(!s.title.trim()){toast('Give the song a name first');return;}
       {const cur=songById(s.id);if(cur)s.starred=!!cur.starred;}
-      s.lyricSecs=(s.lyricSecs||[]).filter(x=>String(x.name||'').trim()||String(x.text||'').trim());s.lyrics=secsToLyrics(s.lyricSecs);delete s.lyricSecs;
+      s.lyricSecs=(s.lyricSecs||[]).filter(x=>String(x.name||'').trim()||String(x.text||'').trim());s.lyrics=secsToLyrics(s.lyricSecs);s.lyricSecs=s.lyricSecs.map(x=>({name:String(x.name||''),who:x.who||'',text:String(x.text||'')}));
+      s.gearVals=Object.fromEntries(Object.entries(s.gearVals||{}).map(([k,v])=>[k,String(v).trim()]).filter(([k,v])=>v&&S.gear.some(g=>g.id===k)));
       s.title=s.title.trim();s.cats=(s.cats||[]).filter(c=>S.cats.some(x=>x.id===c));s.artist=(s.artist||'').trim();s.capo=+s.capo||0;
       s.bpm=String(s.bpm||'').replace(/[^\d.]/g,'');delete s.guitar;delete s.key;
       if(s.keySound){const [ki,km]=s.keySound.split('|');s.keyOv={idx:mod12(+ki-s.capo),minor:km==='1'};}else delete s.keyOv;
@@ -576,11 +611,18 @@ document.addEventListener('click',e=>{
     case 'del-set':if(arm('del-set')){const sid=S.selSet;write('sets/'+sid,()=>db.collection('sets').doc(sid).delete()).then(ok=>{if(ok){S.selSet=null;toast('Set deleted');renderAll();}});}break;
     case 'lsec-add':{if(!s)break;s.lyricSecs=s.lyricSecs||[];let name=el.dataset.n;
       if(name==='Verse'){const n=s.lyricSecs.filter(x=>/^verse\b/i.test(x.name||'')).length;name='Verse '+(n+1);}
-      s.lyricSecs.push({name,text:''});renderPane();setTimeout(()=>{const l=document.querySelectorAll(name?'.lyr-ta':'[data-lsec][data-k=name]');l.length&&l[l.length-1].focus();},30);break;}
+      const last=s.lyricSecs.slice().reverse().find(x=>String(x.name||'').toLowerCase().startsWith(name.toLowerCase().replace(/ \d+$/,'')));
+      s.lyricSecs.push({name,who:last?last.who||'':'',text:''});renderPane();setTimeout(()=>{const l=document.querySelectorAll(name?'.lyr-ta':'[data-lsec][data-k=name]');l.length&&l[l.length-1].focus();},30);break;}
     case 'lsec-del':s.lyricSecs.splice(i,1);renderPane();break;
     case 'lsec-up':[s.lyricSecs[i-1],s.lyricSecs[i]]=[s.lyricSecs[i],s.lyricSecs[i-1]];renderPane();break;
     case 'lsec-down':[s.lyricSecs[i+1],s.lyricSecs[i]]=[s.lyricSecs[i],s.lyricSecs[i+1]];renderPane();break;
     case 'imp-go':runImport();break;
+    case 'lead-filter':S.lead=el.dataset.l;renderList();if(S.view==='sets')renderPane();break;
+    case 'inst':INST=el.dataset.v;try{localStorage.setItem('xy-inst',INST);}catch(e){}toast(INST==='piano'?'This device shows piano chords':'This device shows guitar chords');renderAll();break;
+    case 'gear-add':S.gearDraft=clean(S.gearDraft||S.gear);S.gearDraft.push({id:newId('sets'),name:''});renderPane();setTimeout(()=>{const l=document.querySelectorAll('[data-gear-i]');l.length&&l[l.length-1].focus();},30);break;
+    case 'gear-defaults':S.gearDraft=['Looper','Drum machine','Synth','Keys sound'].map(n=>({id:newId('sets'),name:n}));renderPane();break;
+    case 'gear-del':S.gearDraft=clean(S.gearDraft||S.gear);S.gearDraft.splice(i,1);renderPane();break;
+    case 'gear-save':{const list=S.gearDraft.filter(g=>String(g.name||'').trim()).map(g=>({id:g.id,name:g.name.trim()}));write('config/gear',()=>db.doc('config/gear').set({list,updatedAt:Date.now()})).then(ok=>{if(ok){S.gearDraft=null;toast('Gear saved');renderPane();}});break;}
     case 'cat-filter':S.cat=el.dataset.c;renderList();if(S.view==='sets')renderPane();break;
     case 'cat-toggle':{if(!s)break;const c=el.dataset.c;s.cats=s.cats||[];s.cats=s.cats.includes(c)?s.cats.filter(x=>x!==c):[...s.cats,c];
       const on=s.cats.includes(c);el.classList.toggle('on',on);el.textContent=(on?'✓ ':'')+catName(c);break;}
@@ -602,7 +644,7 @@ document.addEventListener('click',e=>{
       }).catch(()=>toast('Couldn\'t reach the BPM lookup')).finally(()=>{el.disabled=false;el.textContent='Look up';});
       break;}
     case 'bpm-fill':fillBpms();break;
-    case 'backup':{const txt=JSON.stringify({songs:S.songs,sets:S.sets,categories:S.cats},null,1);
+    case 'backup':{const txt=JSON.stringify({songs:S.songs,sets:S.sets,categories:S.cats,gear:S.gear},null,1);
       try{navigator.clipboard.writeText(txt).then(()=>toast('Backup copied'),()=>toast('Couldn\'t copy here'));}catch(err){toast('Couldn\'t copy here');}break;}
   }
 });
@@ -663,8 +705,10 @@ document.addEventListener('input',e=>{
   if(S.editing&&(t.dataset.f==='title'||t.dataset.f==='artist'))recase(t,/(^|[\s(\-"/&])([a-z])/g);
   if(S.editing&&t.dataset.k==='chords')recase(t,/(^|[\s|/(])([a-g])/g);
   if(S.editing&&t.dataset.f){S.editing[t.dataset.f]=t.value;return;}
-  if(S.editing&&t.dataset.lsec!=null){S.editing.lyricSecs[+t.dataset.lsec][t.dataset.k]=t.value;if(t.tagName==='TEXTAREA')t.rows=Math.max(2,t.value.split('\n').length);return;}
+  if(S.editing&&t.dataset.lsec!=null){S.editing.lyricSecs[+t.dataset.lsec][t.dataset.k]=t.value;if(t.dataset.k==='who'){const row=t.closest('.secedit');row.className='secedit lyr-row '+singerCls(t.value);}if(t.tagName==='TEXTAREA')t.rows=Math.max(2,t.value.split('\n').length);return;}
   if(S.editing&&t.dataset.sec!=null){S.editing.sections[+t.dataset.sec][t.dataset.k]=t.value;if(t.tagName==='TEXTAREA')t.rows=Math.max(1,t.value.split('\n').length);return;}
+  if(S.editing&&t.dataset.gear!=null){S.editing.gearVals={...(S.editing.gearVals||{}),[t.dataset.gear]:t.value};return;}
+  if(t.dataset.gearI!=null){S.gearDraft=S.gearDraft||clean(S.gear);S.gearDraft[+t.dataset.gearI].name=t.value;const b=$('[data-act=gear-save]');b&&(b.disabled=false);return;}
   if(t.dataset.catI!=null){S.catDraft=S.catDraft||clean(sortCats(S.cats));S.catDraft[+t.dataset.catI].name=t.value;const b=$('[data-act=cat-save]');b&&(b.disabled=false);}
 });
 document.addEventListener('change',e=>{

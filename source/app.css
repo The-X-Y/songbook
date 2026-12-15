@@ -174,6 +174,21 @@ textarea.lyr-ta{min-height:64px;line-height:1.5;resize:vertical}
 .libcol .catbar{margin:0 0 8px}
 .catbar .chip{min-height:32px;padding:4px 10px;font-size:12px}
 .pill.cat{color:var(--accent);border-color:#1d4f62;font-family:inherit}
+
+/* singers: Alex purple, Carey cyan, Both gold, Harmony pink */
+.w-alex{--sing:#b46cff}.w-carey{--sing:#4fd1f0}.w-both{--sing:#f4b942}.w-harmony{--sing:#ff7ab6}
+.lyr-blk[class*=" w-"]{border-left:4px solid var(--sing);padding-left:.55em}
+.lyr-blk .who{color:var(--sing)}
+.tile[class*=" w-"] .v.sing,.gi .sing{color:var(--sing)}
+.gi[class*=" w-"]{border-color:var(--sing)}
+.chip[class*=" w-"].on{border-color:var(--sing);color:var(--sing)}
+.secedit.lyr-row{grid-template-columns:150px 120px 1fr auto}
+.secedit.lyr-row[class*=" w-"] select{border-color:var(--sing);color:var(--sing)}
+.leadbar .lbl{font-size:12px;color:var(--muted);align-self:center;margin-right:2px}
+.g-gear{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.gearchip{display:inline-flex;flex-direction:column;background:#110f26;border:1px solid #5a4511;border-radius:10px;padding:3px 10px;font-weight:800;font-size:18px;color:var(--warn);line-height:1.1}
+.gearchip .k{font-size:10px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase;font-weight:700}
+.g-gear+.alts{margin-left:12px!important}
 @media (max-width:760px){
   body{overflow:auto}
   #app{height:auto;min-height:100vh}
@@ -196,6 +211,8 @@ textarea.lyr-ta{min-height:64px;line-height:1.5;resize:vertical}
   .grid2 .wide{grid-column:1/-1}
   .secedit{grid-template-columns:110px 1fr!important}
   .secedit .iconbtns{grid-column:1/-1;justify-content:flex-end}
+  .secedit.lyr-row{grid-template-columns:1fr 1fr!important}
+  .secedit.lyr-row textarea{grid-column:1/-1}
   .secedit.bankrow{grid-template-columns:70px 1fr auto!important}
   .secedit.bankrow[style*='1fr auto']{grid-template-columns:1fr auto!important}
   .g-cols.two{grid-template-columns:1fr}
