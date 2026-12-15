@@ -456,8 +456,6 @@ function settingsView(){
   <h1 class="h-title" style="font-size:24px;margin-top:34px">Import songs</h1>
   <p class="sub">Add lots of songs at once. Choose a spreadsheet saved as CSV with Artist and Song columns, or paste a list with one song per line (e.g. "Dreams - Fleetwood Mac"). Songs already in the songbook are skipped.</p>
   ${importView()}
-  <p class="sub" style="margin-top:14px">Song names and artists the wrong way round after an import? This swaps them on every song that has both.</p>
-  <button class="${S.armed==='fix-swap'?'danger armed':''}" data-act="fix-swap">${S.armed==='fix-swap'?`Tap again to swap all ${S.songs.filter(s=>s.artist).length} songs`:'⇄ Swap song and artist on all songs'}</button>
   <h1 class="h-title" style="font-size:24px;margin-top:34px">BPMs</h1>
   <p class="sub">Looks up the original BPM online for every song that doesn't have one yet. Songs where you've already typed a BPM are never changed.</p>
   ${(()=>{const missing=S.songs.filter(s=>!s.bpm).length,j=S.bpmJob;
@@ -625,7 +623,6 @@ document.addEventListener('click',e=>{
     case 'lsec-down':[s.lyricSecs[i+1],s.lyricSecs[i]]=[s.lyricSecs[i],s.lyricSecs[i+1]];renderPane();break;
     case 'imp-go':runImport();break;
     case 'imp-swap':S.imp={...(S.imp||{}),swap:!(S.imp||{}).swap};renderPane();break;
-    case 'fix-swap':if(arm('fix-swap')){let n=0;S.songs.forEach(sg=>{if(sg.artist){n++;saveSongDoc({...clean(sg),title:sg.artist,artist:sg.title});}});toast(`Swapped song and artist on ${n} songs`);}break;
     case 'lead-filter':S.lead=el.dataset.l;renderList();if(S.view==='sets')renderPane();break;
     case 'shapes-toggle':SHAPES_ON=!SHAPES_ON;rerender();break;
     case 'inst':INST=el.dataset.v;try{localStorage.setItem('xy-inst',INST);}catch(e){}SHAPES_ON=false;toast(INST==='piano'?'This device shows keys chords':'This device shows guitar chords');renderAll();break;
