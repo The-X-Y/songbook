@@ -1,7 +1,7 @@
 // The X&Y Songbook service worker: keeps the app itself on the device so it opens with no signal.
 // Songs are stored separately by Firebase on the device.
 const VERSION = 'xy-songbook-__BUILD__';
-const FILES = ['./', './index.html', './app.js', './config.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './logo.png'];
+const FILES = ['./', './index.html', './app.js', './config.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './logo.png', ...__FONTS__];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

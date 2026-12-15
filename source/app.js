@@ -4,6 +4,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const SECTION_PRESETS=['Throughout','Intro','Verse','Pre-Chorus','Chorus','Post-Chorus','Bridge','Middle 8','Breakdown','Solo','Outro'];
 const KEYS=['C','C#','Db','D','Eb','E','F','F#','Gb','G','Ab','A','Bb','B','Cm','C#m','Dm','D#m','Ebm','Em','Fm','F#m','Gm','G#m','Am','Bbm','Bm'];
 const CACHE='xy-songbook-cache-v1';
+import {FONTS,FONT,applyFont,fontStack} from './fonts.js';
+import {COLOUR_SLOTS,colourOf,isCustom,anyCustom,setColour,resetColour,resetAllColours} from './colours.js';
 import {transposeKey,transposeLine,capoOptions,arrangement,shapeNames,namesForKey,detectKey,keyName,mod12} from './theory.js';
 
 const S={songs:[],sets:[],cats:[],gear:[],cat:'',lead:'',view:'songs',selSong:null,editing:null,selSet:null,q:'',setQ:'',tr:{},mode:'shapes',sort:'az',gig:null,jump:false,armed:null};
@@ -449,6 +451,13 @@ function settingsView(){
   <h1 class="h-title" style="font-size:24px;margin-top:34px">This device</h1>
   <p class="sub">What's mostly played on this device? On <b>Keys</b>, chords show at real pitch and capo details are hidden. For songs with a capo, a <b>Guitar shapes</b> button in gig view switches to the guitar chords for that song. On <b>Guitar</b>, chords always show as the shapes you play with the capo on. Each device remembers its own choice.</p>
   <div class="row" style="gap:8px"><button class="${INST==='piano'?'primary':''}" data-act="inst" data-v="piano">Keys</button><button class="${INST==='guitar'?'primary':''}" data-act="inst" data-v="guitar">Guitar</button></div>
+  <h1 class="h-title" style="font-size:24px;margin-top:34px">Font</h1>
+  <p class="sub">Pick the lettering for the whole app, chords included. Each device keeps its own choice, and every font works offline.</p>
+  <div class="fontgrid">${FONTS.map(f=>`<button class="fontpick ${FONT===f.id?'on':''}" data-act="font" data-v="${f.id}" style="font-family:${fontStack(f)||'-apple-system,system-ui,sans-serif'}"><span class="fp-n">${esc(f.name)}</span><span class="fp-c">Am | F | C | G</span></button>`).join('')}</div>
+  <h1 class="h-title" style="font-size:24px;margin-top:34px">Colours</h1>
+  <p class="sub">Tap a colour to change it. Changes show straight away and each device keeps its own.</p>
+  <div class="colgrid">${COLOUR_SLOTS.map(c=>`<div class="colrow"><input type="color" data-col="${c.id}" value="${colourOf(c.id)}" aria-label="${esc(c.name)}"><span class="col-n" style="color:${colourOf(c.id)}">${esc(c.name)}</span>${isCustom(c.id)?`<button class="ghost col-r" data-act="col-reset" data-v="${c.id}">Reset</button>`:''}</div>`).join('')}</div>
+  ${anyCustom()?`<div class="toolbar"><button data-act="col-reset-all">Back to The X&amp;Y colours</button></div>`:''}
   <h1 class="h-title" style="font-size:24px;margin-top:34px">Gear</h1>
   <p class="sub">List the kit that changes from song to song, like Looper, Drum machine, Synth or Keys sound. Each song gets a box for each one, and gig view shows them and warns when the next song needs a change.</p>
   ${(S.gearDraft||S.gear).map((g,i)=>`<div class="secedit bankrow" style="grid-template-columns:1fr auto"><input data-gear-i="${i}" value="${esc(g.name)}" placeholder="e.g. Looper preset"><div class="iconbtns"><button class="danger" data-act="gear-del" data-i="${i}" aria-label="Remove">✕</button></div></div>`).join('')}
@@ -508,6 +517,7 @@ function fitGig(){
   }
 }
 window.addEventListener('resize',()=>{if(S.gig)fitGig();});
+try{document.fonts.addEventListener('loadingdone',()=>{if(S.gig)fitGig();});}catch(e){}
 let flashOn=true;try{flashOn=localStorage.getItem('sb-flash')!=='off';}catch(e){}
 function bpmChip(song){
   const bpm=+song.bpm||0,on=flashOn&&bpm>=30&&bpm<=300;
@@ -625,6 +635,9 @@ document.addEventListener('click',e=>{
     case 'imp-swap':S.imp={...(S.imp||{}),swap:!(S.imp||{}).swap};renderPane();break;
     case 'lead-filter':S.lead=el.dataset.l;renderList();if(S.view==='sets')renderPane();break;
     case 'shapes-toggle':SHAPES_ON=!SHAPES_ON;rerender();break;
+    case 'col-reset':resetColour(el.dataset.v);renderAll();break;
+    case 'col-reset-all':resetAllColours();toast('Colours reset');renderAll();break;
+    case 'font':{const f=applyFont(el.dataset.v);toast(`This device now uses ${f.name}`);renderAll();break;}
     case 'inst':INST=el.dataset.v;try{localStorage.setItem('xy-inst',INST);}catch(e){}SHAPES_ON=false;toast(INST==='piano'?'This device shows keys chords':'This device shows guitar chords');renderAll();break;
     case 'gear-add':S.gearDraft=clean(S.gearDraft||S.gear);S.gearDraft.push({id:newId('sets'),name:''});renderPane();setTimeout(()=>{const l=document.querySelectorAll('[data-gear-i]');l.length&&l[l.length-1].focus();},30);break;
     case 'gear-defaults':S.gearDraft=['Looper','Drum machine','Synth','Keys sound'].map(n=>({id:newId('sets'),name:n}));renderPane();break;
@@ -702,6 +715,8 @@ async function fillBpms(){
 }
 function rerender(){if(S.gig)renderGig();if(!S.editing)renderPane();}
 function confirmLeave(){toast('Save or cancel your changes first');return false;}
+document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.col){setColour(e.target.dataset.col,e.target.value,true);const n=e.target.parentNode.querySelector('.col-n');if(n)n.style.color=e.target.value;return;}});
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.col){setColour(e.target.dataset.col,e.target.value);renderAll();}});
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='q'){S.q=t.value;renderList();return;}

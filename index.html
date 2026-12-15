@@ -19,7 +19,7 @@
   --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--ui,-apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,'Segoe UI',Roboto,sans-serif);-webkit-font-smoothing:antialiased}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:10px 14px;min-height:44px;-webkit-tap-highlight-color:transparent}
@@ -301,6 +301,19 @@ textarea.lyrics-in{min-height:180px;line-height:1.5;resize:vertical}
   .g-body,.g-body.nolyrics{grid-template-columns:1fr!important}
   .g-lyrics{overflow:visible;border-left:0;border-top:1px solid #221e40}
 }
+.fontgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:6px}
+.fontpick{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;text-align:left;border-radius:12px}
+.fontpick .fp-n{font-weight:700;font-size:17px}.fontpick .fp-c{font-weight:700;font-size:15px;color:var(--accent)}
+.fontpick.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.colgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px 16px;margin-bottom:10px}
+.colrow{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.colrow input[type=color]{width:44px;height:36px;padding:2px;border-radius:8px;flex:none;cursor:pointer;background:transparent}
+.colrow .col-n{flex:1;font-weight:700}.colrow .col-r{min-height:32px;padding:4px 10px;font-size:13px}
+.item .t,.h-title,.g-title,#gig .g-title{color:var(--c-title,var(--text))}
+.sec .c{color:var(--c-chord,var(--text))}
+.sec .n,.lyr-sec,.lyr-h,.ly-h,.lyrics-box>.n,.g-lyrics .ly-h{color:var(--c-sec,var(--accent))}
+.lyr-text,.lyrics,.lyrics-box,.lyr-blk,.g-lyrics .ly-body{color:var(--c-lyric,var(--text))}
+.w-alex{--sing:var(--c-alex,#b46cff)}.w-carey{--sing:var(--c-carey,#4fd1f0)}.w-both{--sing:var(--c-both,#f4b942)}.w-harmony{--sing:var(--c-harmony,#ff7ab6)}
 </style>
 </head>
 <body>
