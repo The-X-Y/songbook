@@ -84,8 +84,10 @@ function infoLine(s){return [s.artist,s.bpm?s.bpm+' bpm':'',soundingKeyName(s),s
 const SINGERS=['Alex','Carey','Both','Harmony'];
 const singerCls=w=>w?'w-'+String(w).toLowerCase():'';
 // This device's instrument (Carey's iPad can be set to piano: concert-pitch chords, no capo)
-let INST='guitar';try{INST=localStorage.getItem('xy-inst')||'guitar';}catch(e){}
-const isPiano=()=>INST==='piano';
+let INST='piano';try{INST=localStorage.getItem('xy-inst')||'piano';}catch(e){}
+let SHAPES_ON=false; // on a keys device, show guitar shapes for capo songs (Alex on guitar)
+const isPiano=()=>INST==='piano'&&!SHAPES_ON;
+const shapesBtn=song=>INST==='piano'&&+song.capo?`<button class="ghost ${SHAPES_ON?'mode-on':''}" data-act="shapes-toggle">${SHAPES_ON?'Guitar shapes on':'Guitar shapes'}</button>`:'';
 const gearVal=(s,g)=>String(((s.gearVals||{})[g.id])||'').trim();
 const songById=id=>S.songs.find(s=>s.id===id);
 const setById=id=>S.sets.find(s=>s.id===id);
@@ -190,7 +192,7 @@ function transposeBar(song,big){
     <span class="val">${st.t>0?'+':''}${st.t}</span>
     <button data-act="tr" data-d="1" data-id="${song.id}" aria-label="Up a semitone">+</button>
     ${a.changed?`<button class="ghost" data-act="tr-reset" data-id="${song.id}">Reset</button>`:''}
-    ${isPiano()?'':`<button class="ghost ${S.mode==='concert'?'mode-on':''}" data-act="mode">${S.mode==='concert'?'Concert pitch':'Shapes'}</button>`}
+    ${INST==='piano'?shapesBtn(song):`<button class="ghost ${S.mode==='concert'?'mode-on':''}" data-act="mode">${S.mode==='concert'?'Concert pitch':'Shapes'}</button>`}
     ${a.changed?`<button class="${big?'primary':''}" data-act="tr-save" data-id="${song.id}" style="white-space:nowrap">${big?'Save key':'Save as new key'}</button>`:''}
   </div>
   ${!big&&!isPiano()&&opts.length?`<div class="alts" style="margin:-6px 0 16px"><span class="lbl">Or move the capo:</span>${opts.map(o=>`<button class="chip ${o.capo===a.capo?'on':''}" data-act="tr-capo" data-id="${song.id}" data-c="${o.capo}">${o.capo?'Capo '+o.capo:'No capo'}</button>`).join('')}</div>`:''}`;
@@ -265,7 +267,7 @@ function songForm(){
   </div>
   <div class="grid2 g3">
     <div><label>Key</label><select data-f="keySound"><option value="">Auto${(()=>{const k=detectKey(s);return k?': '+keyName(k.idx+(+s.capo||0),k.minor):'';})()}</option>${[false,true].map(m=>[...Array(12).keys()].map(i=>opt(i+'|'+(m?1:0),keyName(i,m),s.keySound||'')).join('')).join('')}</select></div>
-    <div><label>Capo</label><select data-f="capo">${[0,1,2,3,4,5,6,7,8,9].map(n=>opt(n,n?'Fret '+n:'No capo',+s.capo||0)).join('')}</select></div>
+    <div><label>Capo (guitar songs)</label><select data-f="capo">${[0,1,2,3,4,5,6,7,8,9].map(n=>opt(n,n?'Fret '+n:'No capo',+s.capo||0)).join('')}</select></div>
     <div><label>BPM</label><div class="row" style="flex-wrap:nowrap;gap:6px"><input data-f="bpm" inputmode="numeric" value="${esc(s.bpm||'')}" placeholder="e.g. 120" style="min-width:0"><button data-act="bpm-lookup" style="white-space:nowrap;padding:10px">Look up</button></div></div>
   </div>
   <div class="grid2 g3">
@@ -275,7 +277,7 @@ function songForm(){
   ${S.gear.length?'':'<div class="sub" style="margin:-6px 0 14px">Add gear like Looper or Synth in Settings to note a preset for each song.</div>'}
   <label>Categories</label>
   <div class="row" style="gap:6px;margin-bottom:18px" id="cat-pick">${S.cats.length?sortCats(S.cats).map(c=>`<button class="chip ${(s.cats||[]).includes(c.id)?'on':''}" data-act="cat-toggle" data-c="${c.id}">${(s.cats||[]).includes(c.id)?'✓ ':''}${esc(c.name)}</button>`).join(''):'<span class="sub">No categories yet. Add them in Settings, then tick the ones that fit each song.</span>'}</div>
-  <label>Sections and chords <span style="text-transform:none;letter-spacing:0;font-weight:400">(write the shapes you play with the capo on, e.g. <span style="font-family:var(--mono)">| G | D | Em C | x2</span>)</span></label>
+  <label>Sections and chords <span style="text-transform:none;letter-spacing:0;font-weight:400">(e.g. <span style="font-family:var(--mono)">| G | D | Em C | x2</span>. If it's a guitar song with a capo, write the shapes played with the capo on)</span></label>
   ${s.sections.map((sec,i)=>`<div class="secedit">
     <input data-sec="${i}" data-k="name" list="secnames" value="${esc(sec.name)}" placeholder="Section">
     <textarea class="ch" data-sec="${i}" data-k="chords" rows="${Math.max(1,String(sec.chords||'').split('\n').length)}" placeholder="Chords (Return for a new line)" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">${esc(sec.chords)}</textarea>
@@ -442,8 +444,8 @@ function settingsView(){
   ${cats.map((c,i)=>`<div class="secedit bankrow" style="grid-template-columns:1fr auto"><input data-cat-i="${i}" value="${esc(c.name)}" placeholder="Category name"><div class="iconbtns"><button class="danger" data-act="cat-del" data-i="${i}" aria-label="Remove">✕</button></div></div>`).join('')}
   <div class="toolbar"><button data-act="cat-add">+ Add category</button><button class="primary" data-act="cat-save" ${S.catDraft?'':'disabled'}>Save categories</button></div>
   <h1 class="h-title" style="font-size:24px;margin-top:34px">This device</h1>
-  <p class="sub">Who's playing on this device? On <b>Piano</b>, chords always show at concert pitch and capo details are hidden. Each device remembers its own choice, so Carey's iPad can be on Piano and Alex's on Guitar.</p>
-  <div class="row" style="gap:8px"><button class="${INST==='guitar'?'primary':''}" data-act="inst" data-v="guitar">Guitar</button><button class="${INST==='piano'?'primary':''}" data-act="inst" data-v="piano">Piano</button></div>
+  <p class="sub">What's mostly played on this device? On <b>Keys</b>, chords show at real pitch and capo details are hidden. For songs with a capo, a <b>Guitar shapes</b> button in gig view switches to the guitar chords for that song. On <b>Guitar</b>, chords always show as the shapes you play with the capo on. Each device remembers its own choice.</p>
+  <div class="row" style="gap:8px"><button class="${INST==='piano'?'primary':''}" data-act="inst" data-v="piano">Keys</button><button class="${INST==='guitar'?'primary':''}" data-act="inst" data-v="guitar">Guitar</button></div>
   <h1 class="h-title" style="font-size:24px;margin-top:34px">Gear</h1>
   <p class="sub">List the kit that changes from song to song, like Looper, Drum machine, Synth or Keys sound. Each song gets a box for each one, and gig view shows them and warns when the next song needs a change.</p>
   ${(S.gearDraft||S.gear).map((g,i)=>`<div class="secedit bankrow" style="grid-template-columns:1fr auto"><input data-gear-i="${i}" value="${esc(g.name)}" placeholder="e.g. Looper preset"><div class="iconbtns"><button class="danger" data-act="gear-del" data-i="${i}" aria-label="Remove">✕</button></div></div>`).join('')}
@@ -618,7 +620,8 @@ document.addEventListener('click',e=>{
     case 'lsec-down':[s.lyricSecs[i+1],s.lyricSecs[i]]=[s.lyricSecs[i],s.lyricSecs[i+1]];renderPane();break;
     case 'imp-go':runImport();break;
     case 'lead-filter':S.lead=el.dataset.l;renderList();if(S.view==='sets')renderPane();break;
-    case 'inst':INST=el.dataset.v;try{localStorage.setItem('xy-inst',INST);}catch(e){}toast(INST==='piano'?'This device shows piano chords':'This device shows guitar chords');renderAll();break;
+    case 'shapes-toggle':SHAPES_ON=!SHAPES_ON;rerender();break;
+    case 'inst':INST=el.dataset.v;try{localStorage.setItem('xy-inst',INST);}catch(e){}SHAPES_ON=false;toast(INST==='piano'?'This device shows keys chords':'This device shows guitar chords');renderAll();break;
     case 'gear-add':S.gearDraft=clean(S.gearDraft||S.gear);S.gearDraft.push({id:newId('sets'),name:''});renderPane();setTimeout(()=>{const l=document.querySelectorAll('[data-gear-i]');l.length&&l[l.length-1].focus();},30);break;
     case 'gear-defaults':S.gearDraft=['Looper','Drum machine','Synth','Keys sound'].map(n=>({id:newId('sets'),name:n}));renderPane();break;
     case 'gear-del':S.gearDraft=clean(S.gearDraft||S.gear);S.gearDraft.splice(i,1);renderPane();break;
