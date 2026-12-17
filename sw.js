@@ -1,6 +1,6 @@
 // The X&Y Songbook service worker: keeps the app itself on the device so it opens with no signal.
 // Songs are stored separately by Firebase on the device.
-const VERSION = 'xy-songbook-202612151134';
+const VERSION = 'xy-songbook-202612171044';
 const FILES = ['./', './index.html', './app.js', './config.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './logo.png', "./fonts/barlow-semi-condensed-400.woff2", "./fonts/barlow-semi-condensed-700.woff2", "./fonts/bricolage-grotesque.woff2", "./fonts/caveat.woff2", "./fonts/dm-sans.woff2", "./fonts/figtree.woff2", "./fonts/fredoka.woff2", "./fonts/inter.woff2", "./fonts/jetbrains-mono.woff2", "./fonts/josefin-sans.woff2", "./fonts/lexend.woff2", "./fonts/montserrat.woff2", "./fonts/nunito.woff2", "./fonts/oswald.woff2", "./fonts/outfit.woff2", "./fonts/plus-jakarta-sans.woff2", "./fonts/poppins-400.woff2", "./fonts/poppins-700.woff2", "./fonts/quicksand.woff2", "./fonts/raleway.woff2", "./fonts/roboto-condensed.woff2", "./fonts/rubik.woff2", "./fonts/sora.woff2", "./fonts/space-grotesk.woff2", "./fonts/syne.woff2", "./fonts/unbounded.woff2", "./fonts/work-sans.woff2"];
 
 self.addEventListener('install', e => {

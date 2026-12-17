@@ -87,9 +87,8 @@ const SINGERS=['Alex','Carey','Both','Harmony'];
 const singerCls=w=>w?'w-'+String(w).toLowerCase():'';
 // This device's instrument (Carey's iPad can be set to piano: concert-pitch chords, no capo)
 let INST='piano';try{INST=localStorage.getItem('xy-inst')||'piano';}catch(e){}
-let SHAPES_ON=false; // on a keys device, show guitar shapes for capo songs (Alex on guitar)
-const isPiano=()=>INST==='piano'&&!SHAPES_ON;
-const shapesBtn=song=>INST==='piano'&&+song.capo?`<button class="ghost ${SHAPES_ON?'mode-on':''}" data-act="shapes-toggle">${SHAPES_ON?'Guitar shapes on':'Guitar shapes'}</button>`:'';
+const isPiano=()=>INST==='piano';
+const instToggle=()=>`<span class="seg" role="group" aria-label="Chords for"><button class="${INST==='piano'?'on':''}" data-act="inst-set" data-v="piano">Keys</button><button class="${INST==='guitar'?'on':''}" data-act="inst-set" data-v="guitar">Guitar</button></span>`;
 const gearVal=(s,g)=>String(((s.gearVals||{})[g.id])||'').trim();
 const songById=id=>S.songs.find(s=>s.id===id);
 const setById=id=>S.sets.find(s=>s.id===id);
@@ -194,7 +193,7 @@ function transposeBar(song,big){
     <span class="val">${st.t>0?'+':''}${st.t}</span>
     <button data-act="tr" data-d="1" data-id="${song.id}" aria-label="Up a semitone">+</button>
     ${a.changed?`<button class="ghost" data-act="tr-reset" data-id="${song.id}">Reset</button>`:''}
-    ${INST==='piano'?shapesBtn(song):`<button class="ghost ${S.mode==='concert'?'mode-on':''}" data-act="mode">${S.mode==='concert'?'Concert pitch':'Shapes'}</button>`}
+    ${instToggle()}
     ${a.changed?`<button class="${big?'primary':''}" data-act="tr-save" data-id="${song.id}" style="white-space:nowrap">${big?'Save key':'Save as new key'}</button>`:''}
   </div>
   ${!big&&!isPiano()&&opts.length?`<div class="alts" style="margin:-6px 0 16px"><span class="lbl">Or move the capo:</span>${opts.map(o=>`<button class="chip ${o.capo===a.capo?'on':''}" data-act="tr-capo" data-id="${song.id}" data-c="${o.capo}">${o.capo?'Capo '+o.capo:'No capo'}</button>`).join('')}</div>`:''}`;
@@ -448,9 +447,6 @@ function settingsView(){
   <p class="sub">Make your own categories, like the sections of your repertoire. Each song can be in as many as you like, and you can filter the song list and setlist builder by them.</p>
   ${cats.map((c,i)=>`<div class="secedit bankrow" style="grid-template-columns:1fr auto"><input data-cat-i="${i}" value="${esc(c.name)}" placeholder="Category name"><div class="iconbtns"><button class="danger" data-act="cat-del" data-i="${i}" aria-label="Remove">✕</button></div></div>`).join('')}
   <div class="toolbar"><button data-act="cat-add">+ Add category</button><button class="primary" data-act="cat-save" ${S.catDraft?'':'disabled'}>Save categories</button></div>
-  <h1 class="h-title" style="font-size:24px;margin-top:34px">This device</h1>
-  <p class="sub">What's mostly played on this device? On <b>Keys</b>, chords show at real pitch and capo details are hidden. For songs with a capo, a <b>Guitar shapes</b> button in gig view switches to the guitar chords for that song. On <b>Guitar</b>, chords always show as the shapes you play with the capo on. Each device remembers its own choice.</p>
-  <div class="row" style="gap:8px"><button class="${INST==='piano'?'primary':''}" data-act="inst" data-v="piano">Keys</button><button class="${INST==='guitar'?'primary':''}" data-act="inst" data-v="guitar">Guitar</button></div>
   <h1 class="h-title" style="font-size:24px;margin-top:34px">Font</h1>
   <p class="sub">Pick the lettering for the whole app, chords included. Each device keeps its own choice, and every font works offline.</p>
   <div class="fontgrid">${FONTS.map(f=>`<button class="fontpick ${FONT===f.id?'on':''}" data-act="font" data-v="${f.id}" style="font-family:${fontStack(f)||'-apple-system,system-ui,sans-serif'}"><span class="fp-n">${esc(f.name)}</span><span class="fp-c">Am | F | C | G</span></button>`).join('')}</div>
@@ -635,11 +631,10 @@ document.addEventListener('click',e=>{
     case 'imp-go':runImport();break;
     case 'imp-swap':S.imp={...(S.imp||{}),swap:!(S.imp||{}).swap};renderPane();break;
     case 'lead-filter':S.lead=el.dataset.l;renderList();if(S.view==='sets')renderPane();break;
-    case 'shapes-toggle':SHAPES_ON=!SHAPES_ON;rerender();break;
+    case 'inst-set':INST=el.dataset.v;try{localStorage.setItem('xy-inst',INST);}catch(e){}S.mode='shapes';rerender();break;
     case 'col-reset':resetColour(el.dataset.v);renderAll();break;
     case 'col-reset-all':resetAllColours();toast('Colours reset');renderAll();break;
     case 'font':{const f=applyFont(el.dataset.v);toast(`This device now uses ${f.name}`);renderAll();break;}
-    case 'inst':INST=el.dataset.v;try{localStorage.setItem('xy-inst',INST);}catch(e){}SHAPES_ON=false;toast(INST==='piano'?'This device shows keys chords':'This device shows guitar chords');renderAll();break;
     case 'gear-add':S.gearDraft=clean(S.gearDraft||S.gear);S.gearDraft.push({id:newId('sets'),name:''});renderPane();setTimeout(()=>{const l=document.querySelectorAll('[data-gear-i]');l.length&&l[l.length-1].focus();},30);break;
     case 'gear-defaults':S.gearDraft=['Looper','Drum machine','Synth','Keys sound'].map(n=>({id:newId('sets'),name:n}));renderPane();break;
     case 'gear-del':S.gearDraft=clean(S.gearDraft||S.gear);S.gearDraft.splice(i,1);renderPane();break;
